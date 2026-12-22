@@ -70,41 +70,40 @@ fn every_solver_reports_non_finite_map_output_at_once() {
     let mut g = SplitMix(6);
     let x = to_dvec::<f64>(&random_vec(&mut g, 30, false));
     let x2 = to_dvec::<f64>(&random_vec(&mut g, 30, false));
-    let ws = || Workspace::with_capacity(&mut (), &x, 12).unwrap();
+    let ws = || Workspace::with_capacity(&x, 12, &mut ()).unwrap();
     let sr = Which::SmallestReal;
     check("eigsolve", |op| {
         eigsolve(
-            &mut (),
             op,
             &x,
             2,
             sr,
             &Lanczos::new(10, 100, 1e-12),
             &mut ws(),
+            &mut (),
         )
         .err()
     });
     check("block_eigsolve", |op| {
         let x0 = [DVec(x.0.clone()), DVec(x2.0.clone())];
         let alg = BlockLanczos::new(10, 100, 1e-12, 1e-12);
-        block_eigsolve(&mut (), op, &x0, 2, sr, &alg, &mut ws()).err()
+        block_eigsolve(op, &x0, 2, sr, &alg, &mut ws(), &mut ()).err()
     });
     check("schursolve", |op| {
         schursolve(
-            &mut (),
             op,
             &x,
             2,
             sr,
             &Arnoldi::new(10, 100, 1e-12),
             &mut ws(),
+            &mut (),
         )
         .map(|_| ())
         .err()
     });
     check("cg", |op| {
         linsolve(
-            &mut (),
             op,
             &x,
             &x2,
@@ -112,32 +111,33 @@ fn every_solver_reports_non_finite_map_output_at_once() {
             0.0,
             1.0,
             &mut ws(),
+            &mut (),
         )
         .err()
     });
     check("gmres", |op| {
         let alg = Gmres::new(10, 100, 1e-12);
-        linsolve(&mut (), op, &x, &x2, &alg, 0.0, 1.0, &mut ws()).err()
+        linsolve(op, &x, &x2, &alg, 0.0, 1.0, &mut ws(), &mut ()).err()
     });
     check("exponentiate lanczos", |op| {
         exponentiate(
-            &mut (),
             op,
             -1.0,
             &x,
             &Lanczos::new(10, 100, 1e-12),
             &mut ws(),
+            &mut (),
         )
         .err()
     });
     check("exponentiate arnoldi", |op| {
         exponentiate(
-            &mut (),
             op,
             -1.0,
             &x,
             &Arnoldi::new(10, 100, 1e-12),
             &mut ws(),
+            &mut (),
         )
         .err()
     });
@@ -148,10 +148,9 @@ fn non_finite_linsolve_inputs_stay_start_vector_errors() {
     let a = spd(5);
     let ok = DVec(vec![1.0; 5]);
     let bad = DVec(vec![1.0, f64::NAN, 1.0, 1.0, 1.0]);
-    let mut ws = Workspace::with_capacity(&mut (), &ok, 5).unwrap();
+    let mut ws = Workspace::with_capacity(&ok, 5, &mut ()).unwrap();
     for (b, x0) in [(&bad, &ok), (&ok, &bad)] {
         let e = linsolve(
-            &mut (),
             &mut DenseOp::new(&a),
             b,
             x0,
@@ -159,6 +158,7 @@ fn non_finite_linsolve_inputs_stay_start_vector_errors() {
             0.0,
             1.0,
             &mut ws,
+            &mut (),
         )
         .err();
         assert_eq!(e, Some(Error::NonFiniteStartVector));
@@ -171,14 +171,14 @@ fn overflowing_invariant_subspace_step_is_a_typed_error() {
     // φ(800) overflows f64, so the step has no finite result to return.
     let a = DMatrix::<Complex64>::identity(4, 4) * Complex64::new(800.0, 0.0);
     let x = DVec(vec![1.0, -0.5, 0.25, 2.0]);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 30).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 30, &mut ()).unwrap();
     let e = exponentiate(
-        &mut (),
         &mut DenseOp::<f64>::new(&a),
         1.0,
         &x,
         &Lanczos::new(30, 100, 1e-12),
         &mut ws,
+        &mut (),
     )
     .err();
     assert_eq!(e, Some(Error::NonFiniteIterate));
@@ -207,10 +207,10 @@ fn large_finite_values_with_a_naive_norm_are_accepted() {
             Ok::<(), Infallible>(())
         };
         let x = Naive(vec![S::from_c64(Complex64::new(1.0, 0.0)); n]);
-        let mut ws = Workspace::with_capacity(&mut (), &x, 6).unwrap();
+        let mut ws = Workspace::with_capacity(&x, 6, &mut ()).unwrap();
         let alg = Lanczos::new(6, 100, scale * 1e-5);
         let (vals, _, _) =
-            eigsolve(&mut (), &mut op, &x, 1, Which::LargestReal, &alg, &mut ws).unwrap();
+            eigsolve(&mut op, &x, 1, Which::LargestReal, &alg, &mut ws, &mut ()).unwrap();
         let want = scale * n as f64;
         let got = num_traits::ToPrimitive::to_f64(&vals[0]).unwrap();
         // ‖A‖ = scale·n.
@@ -220,7 +220,6 @@ fn large_finite_values_with_a_naive_norm_are_accepted() {
             "largest eigenvalue",
         );
         let (y, _) = linsolve(
-            &mut (),
             &mut op,
             &x,
             &Naive(vec![S::zero(); n]),
@@ -228,6 +227,7 @@ fn large_finite_values_with_a_naive_norm_are_accepted() {
             S::zero(),
             S::one(),
             &mut ws,
+            &mut (),
         )
         .unwrap();
         // n CG steps on an n-dimensional space solve exactly up to rounding,

@@ -241,14 +241,14 @@ fn run_exp<S: TestScalar, P: KrylovProcess>(
 ) -> Run {
     reset();
     let x = LowRank::<S>::new(x0.clone(), tau);
-    let mut ws = Workspace::with_capacity(&mut (), &x, KD).unwrap();
+    let mut ws = Workspace::with_capacity(&x, KD, &mut ()).unwrap();
     let (y, info) = exponentiate(
-        &mut (),
         &mut KronSum(l.clone()),
         S::from_c64(t),
         &x,
         alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     let e = (l * t).exp();
@@ -395,14 +395,14 @@ fn phi<S: TestScalar, P: KrylovProcess>(
         LowRank::<S>::new(u0.clone(), tau),
         LowRank::<S>::new(u1.clone(), tau),
     ];
-    let mut ws = Workspace::with_capacity(&mut (), &u[0], KD).unwrap();
+    let mut ws = Workspace::with_capacity(&u[0], KD, &mut ()).unwrap();
     let (y, info) = expintegrator(
-        &mut (),
         &mut KronSum(l.clone()),
         S::from_c64(t),
         &u,
         alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert_eq!(info.converged, 1);
@@ -434,9 +434,8 @@ fn run_gmres<S: TestScalar>(rhs: &DMatrix<Complex64>, tau: f64) -> Solve {
     let x0 = LowRank::<S>::new(DMatrix::zeros(n, n), tau);
     let alg = Gmres::new(3, 50, TOL * rhs.norm());
     assert_eq!(alg.get_restart_residual(), RestartResidual::Recomputed);
-    let mut ws = Workspace::with_capacity(&mut (), &b, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&b, 3, &mut ()).unwrap();
     let (x, info) = linsolve(
-        &mut (),
         &mut KronSum(l.clone()),
         &b,
         &x0,
@@ -444,6 +443,7 @@ fn run_gmres<S: TestScalar>(rhs: &DMatrix<Complex64>, tau: f64) -> Solve {
         S::from_c64(a0),
         S::from_c64(a1),
         &mut ws,
+        &mut (),
     )
     .unwrap();
     let id = DMatrix::<Complex64>::identity(n, n);

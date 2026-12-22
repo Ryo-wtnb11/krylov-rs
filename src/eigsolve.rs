@@ -82,13 +82,13 @@ pub struct ConvergenceInfo<V: Vector> {
 /// quotient is returned (KrylovKit fails there; see [docs/krylovkit.md](https://github.com/Ryo-wtnb11/krylov-rs/blob/main/docs/krylovkit.md)).
 #[allow(clippy::type_complexity)]
 pub fn eigsolve<V, B, A>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &V,
     howmany: usize,
     which: Which,
     alg: &Lanczos,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Real<V>>, Vec<V>, ConvergenceInfo<V>), Error<V::Error>>
 where
     V: Vector,

@@ -23,9 +23,9 @@ struct Case<'a> {
 fn check<S: TestScalar>(c: &Case) -> krylov::ConvergenceInfo<DVec<S>> {
     let x0 = to_dvec::<S>(c.x0);
     let mut op = DenseOp::<S>::new(c.a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, c.alg.get_krylovdim()).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, c.alg.get_krylovdim(), &mut ()).unwrap();
     let (vals, vecs, info) =
-        eigsolve(&mut (), &mut op, &x0, c.howmany, c.which, &c.alg, &mut ws).unwrap();
+        eigsolve(&mut op, &x0, c.howmany, c.which, &c.alg, &mut ws, &mut ()).unwrap();
     assert!(
         info.converged >= c.howmany,
         "converged {} of {}",
@@ -170,15 +170,15 @@ fn degenerate_and_clustered_spectra() {
     let x0 = random_vec(&mut g, 80, true);
     let alg = Lanczos::new(20, 100, 1e-10);
     let x = to_dvec::<Complex64>(&x0);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 20).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 20, &mut ()).unwrap();
     let (vals, vecs, info) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &x,
         2,
         Which::SmallestReal,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert!(info.converged >= 2);
@@ -224,15 +224,15 @@ fn invariant_subspace_stops_without_restart() {
     let a = with_spectrum(&mut g, &eigs, false);
     let x0 = to_dvec::<f64>(&random_vec(&mut g, 50, false));
     let alg = Lanczos::new(20, 100, 1e-10);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, 20).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 20, &mut ()).unwrap();
     let (vals, vecs, info) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &x0,
         8,
         Which::SmallestReal,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     // Five distinct eigenvalues: the Krylov space is exhausted at dimension 5.
@@ -251,15 +251,15 @@ fn invariant_subspace_stops_without_restart() {
         ones[(i, i)] = Complex64::new(i as f64, 0.0);
     }
     let e2 = to_dvec::<f64>(&[0.0, 0.0, 1.0, 0.0].map(|x| Complex64::new(x, 0.0)));
-    let mut ws = Workspace::with_capacity(&mut (), &e2, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&e2, 3, &mut ()).unwrap();
     let (vals, _, info) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&ones),
         &e2,
         2,
         Which::LargestReal,
         &Lanczos::new(3, 100, 1e-12),
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert_eq!(vals, vec![2.0]);
@@ -291,15 +291,15 @@ fn tiny_krylov_dimensions() {
     });
     // krylovdim 1 cannot restart: one Rayleigh quotient, reported unconverged.
     let x = to_dvec::<f64>(&x0);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 1).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 1, &mut ()).unwrap();
     let (vals, _, info) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &x,
         1,
         Which::LargestReal,
         &Lanczos::new(1, 100, 1e-12),
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert_eq!(
@@ -366,16 +366,16 @@ fn non_hermitian_imaginary_part_is_recorded() {
     let n = 20;
     let a = DMatrix::from_fn(n, n, |_, _| g.scalar(true));
     let x0 = to_dvec::<Complex64>(&random_vec(&mut g, n, true));
-    let mut ws = Workspace::with_capacity(&mut (), &x0, 10).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 10, &mut ()).unwrap();
     let alg = Lanczos::new(10, 1, 1e-12);
     let (_, _, info) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &x0,
         1,
         Which::LargestMagnitude,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     // Recorded beyond the rounding a Hermitian map would leave.
@@ -387,9 +387,9 @@ fn errors() {
     let a = DMatrix::<Complex64>::identity(4, 4);
     let x = DVec(vec![1.0f64, 2.0, 3.0, 4.0]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 3, &mut ()).unwrap();
     let run = |op: &mut DenseOp<f64>, x: &DVec<f64>, h, alg: Lanczos, ws: &mut Workspace<_, _>| {
-        eigsolve(&mut (), op, x, h, Which::LargestReal, &alg, ws)
+        eigsolve(op, x, h, Which::LargestReal, &alg, ws, &mut ())
             .map(|_| ())
             .unwrap_err()
     };
@@ -433,11 +433,11 @@ fn warm_solve_allocates_only_returned_vectors() {
     let x0 = to_dvec::<Complex64>(&random_vec(&mut g, 100, true));
     let alg = Lanczos::new(16, 100, 1e-10);
     let mut op = DenseOp::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, 16).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 16, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (vals, vecs, info) =
-            eigsolve(&mut (), &mut op, &x0, 3, Which::SmallestReal, &alg, &mut ws).unwrap();
+            eigsolve(&mut op, &x0, 3, Which::SmallestReal, &alg, &mut ws, &mut ()).unwrap();
         assert!(info.numiter > 1, "must exercise restarts");
         // Only the returned eigenvectors and residual vectors are new.
         assert_eq!(similar_calls() - before, 2 * vals.len());
@@ -457,15 +457,15 @@ fn basis_stays_orthonormal_across_restarts() {
     let x0 = to_dvec::<f64>(&random_vec(&mut g, 300, false));
     for orth in [Orth::Cgs2, Orth::Mgs2] {
         let alg = Lanczos::new(40, 6, 1e-6).orth(orth);
-        let mut ws = Workspace::with_capacity(&mut (), &x0, 40).unwrap();
+        let mut ws = Workspace::with_capacity(&x0, 40, &mut ()).unwrap();
         let _ = eigsolve(
-            &mut (),
             &mut DenseOp::new(&a),
             &x0,
             2,
             Which::LargestReal,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         let e = orthogonality_error(ws.basis().vectors());
@@ -490,11 +490,11 @@ fn lanczos_step_uses_one_full_pass_after_the_recurrence() {
     let kd = 20;
     for orth in [Orth::Cgs2, Orth::Mgs2] {
         let alg = Lanczos::new(kd, 1, 0.0).orth(orth);
-        let mut ws = Workspace::with_capacity(&mut (), &x0, kd).unwrap();
+        let mut ws = Workspace::with_capacity(&x0, kd, &mut ()).unwrap();
         let mut op = DenseOp::new(&a);
         let before = inner_calls();
         let (_, _, info) =
-            eigsolve(&mut (), &mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws).unwrap();
+            eigsolve(&mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws, &mut ()).unwrap();
         assert_eq!(info.numops, kd);
         assert_eq!(inner_calls() - before, kd * (kd + 3) / 2, "{orth:?}");
         within(
@@ -587,12 +587,12 @@ fn mgs2_on_a_custom_basis_takes_two_inner_products_per_basis_vector() {
     e1[0] = Complex64::new(1.0, 0.0);
     let x0 = to_dvec::<f64>(&e1);
     for kd in [8, 16, 32] {
-        let basis = Custom(VecBasis::with_capacity(&mut (), &x0, kd).unwrap());
-        let mut ws = Workspace::new(&mut (), basis, &x0).unwrap();
+        let basis = Custom(VecBasis::with_capacity(&x0, kd, &mut ()).unwrap());
+        let mut ws = Workspace::new(basis, &x0, &mut ()).unwrap();
         let mut op = DenseOp::new(&lap);
         let alg = Arnoldi::new(kd, 1, 0.0).orth(Orth::Mgs2);
         let before = inner_calls();
-        let info = schursolve(&mut (), &mut op, &x0, 1, Which::LargestReal, &alg, &mut ws)
+        let info = schursolve(&mut op, &x0, 1, Which::LargestReal, &alg, &mut ws, &mut ())
             .unwrap()
             .3;
         assert_eq!(info.numops, kd);
@@ -605,7 +605,7 @@ fn vecbasis_rotate_matches_dense_product() {
     let mut g = SplitMix(22);
     let (n, m, keep) = (7, 5, 3);
     let x = DVec(vec![Complex64::new(0.0, 0.0); n]);
-    let mut basis = VecBasis::with_capacity(&mut (), &x, m).unwrap();
+    let mut basis = VecBasis::with_capacity(&x, m, &mut ()).unwrap();
     let cols: Vec<Vec<Complex64>> = (0..m).map(|_| random_vec(&mut g, n, true)).collect();
     for c in &cols {
         basis

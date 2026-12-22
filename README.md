@@ -12,7 +12,8 @@ by [KrylovKit.jl](https://github.com/Jutho/KrylovKit.jl/tree/v0.10.4).
 krylov owns iteration, orthogonalization, small projected problems,
 convergence tests and restarts. Callers own vector storage and map operations
 through `Vector`, `Basis` and `LinearMap`, run on a caller-held execution
-context (`Vector::Context`, `()` for host vectors) passed to every call.
+context (`Vector::Context`, `()` for host vectors) passed to every call,
+last in solvers and workspace constructors.
 
 A preconditioned block Davidson eigensolver (`davidson_eigsolve`, no
 KrylovKit counterpart) takes the caller's preconditioner, for example a

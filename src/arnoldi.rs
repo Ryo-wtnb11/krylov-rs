@@ -490,13 +490,13 @@ fn info<V: Vector>(
 ///   to split a 2×2 block.
 #[allow(clippy::type_complexity)]
 pub fn schursolve<V, B, A>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &V,
     howmany: usize,
     which: Which,
     alg: &Arnoldi,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<
     (
         Vec<V::Scalar>,
@@ -539,13 +539,13 @@ where
 /// listed on [`schursolve`] apply.
 #[allow(clippy::type_complexity)]
 pub fn arnoldi_eigsolve<V, B, A, R>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &V,
     howmany: usize,
     which: Which,
     alg: &Arnoldi,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Complex<R>>, Vec<V>, ConvergenceInfo<V>), Error<V::Error>>
 where
     V: Vector<Scalar = Complex<R>>,
@@ -616,13 +616,13 @@ fn eigvec_coefficients<S: Scalar, E>(
 /// `howmany` it returns what it has.
 #[allow(clippy::type_complexity)]
 pub fn realeigsolve<V, B, A>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &V,
     howmany: usize,
     which: Which,
     alg: &Arnoldi,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Real<V>>, Vec<V>, ConvergenceInfo<V>), Error<V::Error>>
 where
     V: Vector,

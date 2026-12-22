@@ -36,8 +36,8 @@ fn run<S: TestScalar>(
 ) -> (f64, f64, krylov::ExpInfo<S::Real>) {
     let xv = to_dvec::<S>(x);
     let mut op = DenseOp::<S>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &xv, alg.get_krylovdim()).unwrap();
-    let (y, info) = exponentiate(&mut (), &mut op, S::from_c64(t), &xv, &alg, &mut ws).unwrap();
+    let mut ws = Workspace::with_capacity(&xv, alg.get_krylovdim(), &mut ()).unwrap();
+    let (y, info) = exponentiate(&mut op, S::from_c64(t), &xv, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     let exact = dense_expv(a, t, x);
     let bound = exp_bound::<S>(alg.get_tol(), t, info.numiter, a.nrows(), norm(&exact));
@@ -124,13 +124,13 @@ fn fixed_point_and_zero_time() {
     a[(1, 1)] = Complex64::new(2.0, 0.0);
     let x = [1.0, 0.0, -1.0].map(|v| Complex64::new(v, 0.0));
     let xv = to_dvec::<f64>(&x);
-    let mut ws = Workspace::with_capacity(&mut (), &xv, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&xv, 3, &mut ()).unwrap();
     let alg = Lanczos::new(3, 100, 1e-12);
-    let (y, info) = exponentiate(&mut (), &mut DenseOp::new(&a), -1.0, &xv, &alg, &mut ws).unwrap();
+    let (y, info) = exponentiate(&mut DenseOp::new(&a), -1.0, &xv, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(y, xv);
     assert_eq!((info.converged, info.numops, info.numiter), (1, 1, 0));
 
-    let (y, info) = exponentiate(&mut (), &mut DenseOp::new(&a), 0.0, &xv, &alg, &mut ws).unwrap();
+    let (y, info) = exponentiate(&mut DenseOp::new(&a), 0.0, &xv, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(y, xv);
     assert_eq!(info.numops, 0);
 
@@ -173,16 +173,16 @@ fn warm_call_allocates_only_the_result() {
     let x = to_dvec::<Complex64>(&random_vec(&mut g, 60, true));
     let alg = Lanczos::new(10, 100, 1e-12);
     let mut op = DenseOp::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 10).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 10, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (_, info) = exponentiate(
-            &mut (),
             &mut op,
             Complex64::new(0.0, -3.0),
             &x,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1);
@@ -195,50 +195,50 @@ fn errors() {
     let a = DMatrix::<Complex64>::identity(3, 3);
     let x = DVec(vec![1.0f64, 2.0, 3.0]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 3, &mut ()).unwrap();
     let alg = Lanczos::new(3, 100, 1e-12);
     let e = |r: Result<_, Error<_>>| r.map(|_| ()).unwrap_err();
     assert!(matches!(
         e(exponentiate(
-            &mut (),
             &mut op,
             f64::INFINITY,
             &x,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InvalidArgument(_)
     ));
     assert!(matches!(
         e(exponentiate(
-            &mut (),
             &mut op,
             1.0,
             &x,
             &Lanczos::new(3, 100, 0.0),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InvalidArgument(_)
     ));
     assert_eq!(
         e(exponentiate(
-            &mut (),
             &mut op,
             1.0,
             &DVec(vec![f64::NAN; 3]),
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::NonFiniteStartVector
     );
     assert_eq!(
         e(exponentiate(
-            &mut (),
             &mut op,
             1.0,
             &x,
             &Lanczos::new(5, 100, 1e-12),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InsufficientCapacity {
             needed: 5,
@@ -257,8 +257,8 @@ fn run_int<S: TestScalar>(
 ) -> (f64, f64, krylov::ExpInfo<S::Real>) {
     let uv: Vec<DVec<S>> = u.iter().map(|x| to_dvec::<S>(x)).collect();
     let mut op = DenseOp::<S>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &uv[0], alg.get_krylovdim()).unwrap();
-    let (y, info) = expintegrator(&mut (), &mut op, S::from_c64(t), &uv, &alg, &mut ws).unwrap();
+    let mut ws = Workspace::with_capacity(&uv[0], alg.get_krylovdim(), &mut ()).unwrap();
+    let (y, info) = expintegrator(&mut op, S::from_c64(t), &uv, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     let exact = dense_phi_comb(a, t, u);
     let bound = exp_bound::<S>(alg.get_tol(), t, info.numiter, a.nrows(), norm(&exact));
@@ -340,10 +340,10 @@ fn exact_polynomial_and_fixed_point() {
         vec![Complex64::new(0.0, 0.0); n],
     ];
     let uv: Vec<DVec<f64>> = u.iter().map(|x| to_dvec(x)).collect();
-    let mut ws = Workspace::with_capacity(&mut (), &uv[0], 4).unwrap();
+    let mut ws = Workspace::with_capacity(&uv[0], 4, &mut ()).unwrap();
     let alg = Lanczos::new(4, 100, 1e-12);
     let (y, info) =
-        expintegrator(&mut (), &mut DenseOp::new(&a), -1.5, &uv, &alg, &mut ws).unwrap();
+        expintegrator(&mut DenseOp::new(&a), -1.5, &uv, &alg, &mut ws, &mut ()).unwrap();
     // u₀ - 1.5·u₁ with entries in [-1, 1): a product and a sum of size ≤ 2.5,
     // each rounded by at most ε/2.
     for i in 0..n {
@@ -365,7 +365,7 @@ fn exact_polynomial_and_fixed_point() {
         .copied()
         .collect();
     let uv = [to_dvec::<f64>(&u0), to_dvec::<f64>(&u1)];
-    let (y, info) = expintegrator(&mut (), &mut DenseOp::new(&a), 2.0, &uv, &alg, &mut ws).unwrap();
+    let (y, info) = expintegrator(&mut DenseOp::new(&a), 2.0, &uv, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(y, uv[0]);
     assert_eq!((info.converged, info.numiter, info.numops), (1, 0, 1));
 }
@@ -379,16 +379,16 @@ fn warm_expintegrator_allocates_p_vectors() {
         .collect();
     let alg = Lanczos::new(10, 100, 1e-12);
     let mut op = DenseOp::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &u[0], 10).unwrap();
+    let mut ws = Workspace::with_capacity(&u[0], 10, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (_, info) = expintegrator(
-            &mut (),
             &mut op,
             Complex64::new(0.0, -3.0),
             &u,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1);
@@ -436,27 +436,27 @@ fn check_polynomial_coefficients<S: TestScalar>(t: S, u: &[S], want: Option<S>) 
         y.0.0.fill(S::zero());
         Ok(())
     };
-    let mut ws = Workspace::with_capacity(&mut (), &u[0], 4).unwrap();
+    let mut ws = Workspace::with_capacity(&u[0], 4, &mut ()).unwrap();
     for arnoldi in [false, true] {
         let before = similar_calls();
         VECTOR_UPDATES.with(|n| n.set(0));
         let result = if arnoldi {
             expintegrator(
-                &mut (),
                 &mut op,
                 t,
                 &u,
                 &Arnoldi::new(4, 100, 1e-12),
                 &mut ws,
+                &mut (),
             )
         } else {
             expintegrator(
-                &mut (),
                 &mut op,
                 t,
                 &u,
                 &Lanczos::new(4, 100, 1e-12),
                 &mut ws,
+                &mut (),
             )
         };
         let p = u.len() - 1;
@@ -565,23 +565,23 @@ fn check_exponential_vector_overflow<S: TestScalar>() {
     ))]));
     assert!(to_f64(x.norm(&mut ()).unwrap()).is_finite());
     let mut op = |cx: &mut (), x: &Stable<S>, y: &mut Stable<S>| y.copy_from(cx, x);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 4).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 4, &mut ()).unwrap();
     for result in [
         exponentiate(
-            &mut (),
             &mut op,
             S::one(),
             &x,
             &Lanczos::new(4, 100, 1e-12),
             &mut ws,
+            &mut (),
         ),
         exponentiate(
-            &mut (),
             &mut op,
             S::one(),
             &x,
             &Arnoldi::new(4, 100, 1e-12),
             &mut ws,
+            &mut (),
         ),
     ] {
         assert_eq!(result.unwrap_err(), Error::NonFiniteIterate);
@@ -603,11 +603,11 @@ fn expintegrator_errors() {
     let a = DMatrix::<Complex64>::identity(3, 3);
     let x = DVec(vec![1.0f64, 2.0, 3.0]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 3, &mut ()).unwrap();
     let alg = Lanczos::new(3, 100, 1e-12);
     let e = |r: Result<_, Error<_>>| r.map(|_| ()).unwrap_err();
     assert!(matches!(
-        e(expintegrator(&mut (), &mut op, 1.0, &[], &alg, &mut ws)),
+        e(expintegrator(&mut op, 1.0, &[], &alg, &mut ws, &mut ())),
         Error::InvalidArgument(_)
     ));
     let u = [
@@ -616,7 +616,7 @@ fn expintegrator_errors() {
         DVec(vec![f64::NAN; 3]),
     ];
     assert_eq!(
-        e(expintegrator(&mut (), &mut op, 1.0, &u, &alg, &mut ws)),
+        e(expintegrator(&mut op, 1.0, &u, &alg, &mut ws, &mut ())),
         Error::NonFiniteStartVector
     );
 }
@@ -682,8 +682,8 @@ fn run_alg<S: TestScalar, L: KrylovProcess + Tol>(
 ) -> (Vec<Complex64>, f64, f64, krylov::ExpInfo<S::Real>) {
     let uv: Vec<DVec<S>> = u.iter().map(|x| to_dvec::<S>(x)).collect();
     let mut op = DenseOp::<S>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &uv[0], capacity).unwrap();
-    let (y, info) = expintegrator(&mut (), &mut op, S::from_c64(t), &uv, alg, &mut ws).unwrap();
+    let mut ws = Workspace::with_capacity(&uv[0], capacity, &mut ()).unwrap();
+    let (y, info) = expintegrator(&mut op, S::from_c64(t), &uv, alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     let y = to_c64(&y);
     let exact = dense_phi_comb(a, t, u);
@@ -873,10 +873,10 @@ fn arnoldi_exact_polynomial_and_fixed_point() {
         vec![Complex64::new(0.0, 0.0); n],
     ];
     let uv: Vec<DVec<f64>> = u.iter().map(|x| to_dvec(x)).collect();
-    let mut ws = Workspace::with_capacity(&mut (), &uv[0], 4).unwrap();
+    let mut ws = Workspace::with_capacity(&uv[0], 4, &mut ()).unwrap();
     let alg = Arnoldi::new(4, 100, 1e-12);
     let (y, info) =
-        expintegrator(&mut (), &mut DenseOp::new(&a), -1.5, &uv, &alg, &mut ws).unwrap();
+        expintegrator(&mut DenseOp::new(&a), -1.5, &uv, &alg, &mut ws, &mut ()).unwrap();
     // u₀ - 1.5·u₁ with entries in [-1, 1): a product and a sum of size ≤ 2.5,
     // each rounded by at most ε/2.
     for i in 0..n {
@@ -925,28 +925,28 @@ fn arnoldi_warm_calls_allocate_only_the_result_and_scratch() {
         .collect();
     let alg = Arnoldi::new(10, 100, 1e-12);
     let mut op = DenseOp::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &u[0], 10).unwrap();
+    let mut ws = Workspace::with_capacity(&u[0], 10, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (_, info) = exponentiate(
-            &mut (),
             &mut op,
             Complex64::new(0.0, -3.0),
             &u[0],
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1);
         assert_eq!(similar_calls() - before, 1);
         let before = similar_calls();
         let (_, info) = expintegrator(
-            &mut (),
             &mut op,
             Complex64::new(0.0, -3.0),
             &u,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1);
@@ -959,21 +959,21 @@ fn arnoldi_errors() {
     let a = DMatrix::<Complex64>::identity(3, 3);
     let x = DVec(vec![1.0f64, 2.0, 3.0]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 3, &mut ()).unwrap();
     let alg = Arnoldi::new(3, 100, 1e-12);
     let e = |r: Result<_, Error<_>>| r.map(|_| ()).unwrap_err();
     assert!(matches!(
-        e(expintegrator(&mut (), &mut op, 1.0, &[], &alg, &mut ws)),
+        e(expintegrator(&mut op, 1.0, &[], &alg, &mut ws, &mut ())),
         Error::InvalidArgument(_)
     ));
     assert!(matches!(
         e(exponentiate(
-            &mut (),
             &mut op,
             f64::INFINITY,
             &x,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InvalidArgument(_)
     ));
@@ -984,29 +984,29 @@ fn arnoldi_errors() {
         Arnoldi::new(3, 0, 1e-12),
     ] {
         assert!(matches!(
-            e(exponentiate(&mut (), &mut op, 1.0, &x, &bad, &mut ws)),
+            e(exponentiate(&mut op, 1.0, &x, &bad, &mut ws, &mut ())),
             Error::InvalidArgument(_)
         ));
     }
     assert_eq!(
         e(exponentiate(
-            &mut (),
             &mut op,
             1.0,
             &DVec(vec![f64::NAN; 3]),
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::NonFiniteStartVector
     );
     assert_eq!(
         e(exponentiate(
-            &mut (),
             &mut op,
             1.0,
             &x,
             &Arnoldi::new(5, 100, 1e-12),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InsufficientCapacity {
             needed: 5,
@@ -1019,7 +1019,7 @@ fn arnoldi_errors() {
         Ok::<(), std::convert::Infallible>(())
     };
     assert_eq!(
-        e(exponentiate(&mut (), &mut nan_op, 1.0, &x, &alg, &mut ws)),
+        e(exponentiate(&mut nan_op, 1.0, &x, &alg, &mut ws, &mut ())),
         Error::NonFiniteIterate
     );
 }
@@ -1029,9 +1029,9 @@ fn arnoldi_errors() {
 fn sealed_entry<L: KrylovProcess>(alg: &L) -> Error<std::convert::Infallible> {
     let a = DMatrix::<Complex64>::identity(3, 3);
     let x = DVec(vec![1.0f64; 3]);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 3).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 3, &mut ()).unwrap();
     let empty: &[DVec<f64>] = &[];
-    alg.expintegrator(&mut (), &mut DenseOp::<f64>::new(&a), 1.0, empty, &mut ws)
+    alg.expintegrator(&mut DenseOp::<f64>::new(&a), 1.0, empty, &mut ws, &mut ())
         .map(|_| ())
         .unwrap_err()
 }
@@ -1100,9 +1100,9 @@ fn overflowing_result_is_a_typed_error() {
         alg: &L,
     ) -> Error<std::convert::Infallible> {
         let xv = to_dvec::<S>(x);
-        let mut ws = Workspace::with_capacity(&mut (), &xv, 8).unwrap();
+        let mut ws = Workspace::with_capacity(&xv, 8, &mut ()).unwrap();
         let t = S::from_c64(Complex64::new(800.0, 0.0));
-        match exponentiate(&mut (), &mut DenseOp::<S>::new(a), t, &xv, alg, &mut ws) {
+        match exponentiate(&mut DenseOp::<S>::new(a), t, &xv, alg, &mut ws, &mut ()) {
             Ok((y, info)) => panic!("{:?} {info:?}", &y.0[..2]),
             Err(e) => e,
         }
@@ -1134,9 +1134,9 @@ fn large_finite_result_with_a_naive_norm_is_rejected() {
             }
             Ok::<(), std::convert::Infallible>(())
         };
-        let mut ws = Workspace::with_capacity(&mut (), &x, 8).unwrap();
+        let mut ws = Workspace::with_capacity(&x, 8, &mut ()).unwrap();
         assert_eq!(
-            exponentiate(&mut (), &mut op, S::one(), &x, alg, &mut ws).unwrap_err(),
+            exponentiate(&mut op, S::one(), &x, alg, &mut ws, &mut ()).unwrap_err(),
             Error::NonFiniteIterate
         );
     }
@@ -1163,9 +1163,9 @@ fn long_run_basis<S: TestScalar, L: KrylovProcess>(
         n,
         <S as TestScalar>::COMPLEX,
     ));
-    let mut ws = Workspace::with_capacity(&mut (), &x, 10).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 10, &mut ()).unwrap();
     let t = S::from_c64(Complex64::new(t, 0.0));
-    let (_, info) = exponentiate(&mut (), &mut DenseOp::<S>::new(a), t, &x, alg, &mut ws).unwrap();
+    let (_, info) = exponentiate(&mut DenseOp::<S>::new(a), t, &x, alg, &mut ws, &mut ()).unwrap();
     (ws.into_basis(), info)
 }
 

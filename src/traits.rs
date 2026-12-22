@@ -198,7 +198,7 @@ pub struct Workspace<V, B> {
 
 impl<V: Vector, B: Basis<V>> Workspace<V, B> {
     /// Wraps `basis` and allocates the two operator vectors like `x`.
-    pub fn new(cx: &mut V::Context, basis: B, x: &V) -> Result<Self, V::Error> {
+    pub fn new(basis: B, x: &V, cx: &mut V::Context) -> Result<Self, V::Error> {
         Ok(Self {
             basis,
             v: x.similar(cx)?,
@@ -219,8 +219,8 @@ impl<V: Vector> Workspace<V, crate::VecBasis<V>> {
     /// A workspace with a [`VecBasis`](crate::VecBasis) of `capacity` vectors
     /// in the space of `x`: allocates `capacity + 3` vectors (basis, one
     /// rotate scratch, operator input and output).
-    pub fn with_capacity(cx: &mut V::Context, x: &V, capacity: usize) -> Result<Self, V::Error> {
-        let basis = crate::VecBasis::with_capacity(cx, x, capacity)?;
-        Self::new(cx, basis, x)
+    pub fn with_capacity(x: &V, capacity: usize, cx: &mut V::Context) -> Result<Self, V::Error> {
+        let basis = crate::VecBasis::with_capacity(x, capacity, cx)?;
+        Self::new(basis, x, cx)
     }
 }

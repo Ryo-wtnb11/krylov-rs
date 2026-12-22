@@ -170,13 +170,13 @@ pub trait LinearSolver: sealed::Sealed {
     #[allow(clippy::too_many_arguments)]
     fn solve<V, B, A>(
         &self,
-        cx: &mut V::Context,
         op: &mut A,
         b: &V,
         x0: &V,
         a0: V::Scalar,
         a1: V::Scalar,
         ws: &mut Workspace<V, B>,
+        cx: &mut V::Context,
     ) -> Result<(V, LinsolveInfo<V>), Error<V::Error>>
     where
         V: Vector,
@@ -194,7 +194,7 @@ pub trait LinearSolver: sealed::Sealed {
 ///
 /// Workspace: [`Gmres`] needs basis capacity `>= krylovdim`; [`Cg`] uses only
 /// the two operator vectors (any capacity, e.g.
-/// `Workspace::with_capacity(&b, 0)`). A warm call allocates exactly two
+/// `Workspace::with_capacity(&b, 0, cx)`). A warm call allocates exactly two
 /// vectors, the solution and its residual.
 ///
 /// `Error::NonFiniteStartVector` reports a non-finite `b` or `x0`; a
@@ -202,7 +202,6 @@ pub trait LinearSolver: sealed::Sealed {
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
 pub fn linsolve<V, B, A, L>(
-    cx: &mut V::Context,
     op: &mut A,
     b: &V,
     x0: &V,
@@ -210,6 +209,7 @@ pub fn linsolve<V, B, A, L>(
     a0: V::Scalar,
     a1: V::Scalar,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(V, LinsolveInfo<V>), Error<V::Error>>
 where
     V: Vector,
@@ -217,7 +217,7 @@ where
     A: LinearMap<V>,
     L: LinearSolver,
 {
-    alg.solve(cx, op, b, x0, a0, a1, ws)
+    alg.solve(op, b, x0, a0, a1, ws, cx)
 }
 
 fn check_tol<R: Float + crate::scalar::sealed::RealOps, E>(tol: f64) -> Result<R, Error<E>> {
@@ -305,13 +305,13 @@ impl LinearSolver for Cg {
     /// Port of KrylovKit v0.10.4 `src/linsolve/cg.jl:linsolve(…, ::CG)`.
     fn solve<V, B, A>(
         &self,
-        cx: &mut V::Context,
         op: &mut A,
         b: &V,
         x0: &V,
         a0: V::Scalar,
         a1: V::Scalar,
         ws: &mut Workspace<V, B>,
+        cx: &mut V::Context,
     ) -> Result<(V, LinsolveInfo<V>), Error<V::Error>>
     where
         V: Vector,
@@ -388,13 +388,13 @@ impl LinearSolver for Gmres {
     /// Port of KrylovKit v0.10.4 `src/linsolve/gmres.jl:linsolve(…, ::GMRES)`.
     fn solve<V, B, A>(
         &self,
-        cx: &mut V::Context,
         op: &mut A,
         b: &V,
         x0: &V,
         a0: V::Scalar,
         a1: V::Scalar,
         ws: &mut Workspace<V, B>,
+        cx: &mut V::Context,
     ) -> Result<(V, LinsolveInfo<V>), Error<V::Error>>
     where
         V: Vector,

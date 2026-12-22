@@ -110,11 +110,10 @@ fn run<S: TestScalar>(
     let xv = to_dvec::<S>(x0);
     let domain = to_dvec::<S>(&vec![Complex64::default(); n]);
     let kd = alg.get_krylovdim();
-    let mut ws_u = Workspace::with_capacity(&mut (), &xv, kd).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, kd).unwrap();
+    let mut ws_u = Workspace::with_capacity(&xv, kd, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, kd, &mut ()).unwrap();
     let mut op = RectOp::<S>::new(a);
     let (vals, left, right, info) = svdsolve(
-        &mut (),
         &mut op,
         &xv,
         howmany,
@@ -122,6 +121,7 @@ fn run<S: TestScalar>(
         alg,
         &mut ws_u,
         &mut ws_v,
+        &mut (),
     )
     .unwrap();
     assert_eq!(info.numops, op.applications);
@@ -344,12 +344,11 @@ fn warm_call_allocates_only_the_returned_triplets() {
     let x0 = to_dvec::<f64>(&random_vec(&mut g, 30, false));
     let domain = to_dvec::<f64>(&vec![Complex64::default(); 20]);
     let alg = Gkl::new(8, 100, 1e-10);
-    let mut ws_u = Workspace::with_capacity(&mut (), &x0, 8).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, 8).unwrap();
+    let mut ws_u = Workspace::with_capacity(&x0, 8, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, 8, &mut ()).unwrap();
     let mut op = RectOp::<f64>::new(&a);
     let before = similar_calls();
     let (vals, _, _, info) = svdsolve(
-        &mut (),
         &mut op,
         &x0,
         2,
@@ -357,6 +356,7 @@ fn warm_call_allocates_only_the_returned_triplets() {
         &alg,
         &mut ws_u,
         &mut ws_v,
+        &mut (),
     )
     .unwrap();
     assert!(info.numiter > 1);
@@ -369,12 +369,12 @@ fn typed_errors() {
     let a = rectangular(&mut g, 12, 9, true);
     let x0 = to_dvec::<Complex64>(&random_vec(&mut g, 12, true));
     let domain = to_dvec::<Complex64>(&[Complex64::default(); 9]);
-    let mut ws_u = Workspace::with_capacity(&mut (), &x0, 6).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, 6).unwrap();
+    let mut ws_u = Workspace::with_capacity(&x0, 6, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, 6, &mut ()).unwrap();
     let alg = Gkl::new(6, 100, 1e-12);
     let mut op = RectOp::<Complex64>::new(&a);
     let mut call = |op: &mut RectOp<Complex64>, x: &DVec<Complex64>, h, w, alg: &Gkl| {
-        svdsolve(&mut (), op, x, h, w, alg, &mut ws_u, &mut ws_v).map(|_| ())
+        svdsolve(op, x, h, w, alg, &mut ws_u, &mut ws_v, &mut ()).map(|_| ())
     };
     // Transpose without conjugation is not the adjoint of a complex map.
     let mut bad = RectOp::<Complex64>::new(&a);

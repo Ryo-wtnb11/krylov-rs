@@ -25,7 +25,9 @@ the [storage boundary](../src/traits.rs):
 - `Vector::Context` is the caller's execution context (a device engine, a
   thread pool, a communicator; `()` for host vectors). Every solver,
   workspace constructor and vector/basis/map operation takes `cx: &mut
-  V::Context`; krylov forwards that one borrow sequentially and never stores
+  V::Context`: last in solvers and constructors, after the receiver in trait
+  methods, so the vector type is known before the context is checked and a
+  concrete `&mut Engine` coerces to `&mut dyn Engine` at the call. krylov forwards that one borrow sequentially and never stores
   it, so a map reaches the engine through `cx` rather than capturing it.
   Domain and codomain share the context type. A trait-object context
   `type Context = dyn Engine` means `dyn Engine + 'static`: wrappers take
@@ -71,7 +73,7 @@ Parameters are checked at the solver call; see [restricted inputs](krylovkit.md#
 steps), except for CG where it limits iterations. Tolerances must suit the
 scalar precision.
 
-`Workspace::with_capacity(cx, x, k)` preallocates `k + 3` vectors: `k` basis
+`Workspace::with_capacity(x, k, cx)` preallocates `k + 3` vectors: `k` basis
 slots, one rotation scratch, and operator input/output. Reuse it for the same
 vector space. A custom `Basis` can be supplied through `Workspace::new`.
 
