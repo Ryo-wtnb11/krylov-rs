@@ -136,11 +136,11 @@ fn run_vw<S: TestScalar>(
     let x0 = CoVec(to_dvec::<S>(x0));
     let domain = to_dvec::<S>(&vec![Complex64::default(); n]);
     let kd = alg.get_krylovdim();
-    let mut ws_u = Workspace::with_capacity(&mut (), &x0, kd).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, kd).unwrap();
+    let mut ws_u = Workspace::with_capacity(&x0, kd, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, kd, &mut ()).unwrap();
     let mut op = Rect::<S>::new(a);
     let (s, l, r, info) =
-        svdsolve(&mut (), &mut op, &x0, 2, which, alg, &mut ws_u, &mut ws_v).unwrap();
+        svdsolve(&mut op, &x0, 2, which, alg, &mut ws_u, &mut ws_v, &mut ()).unwrap();
     Flat {
         values: s.iter().map(|&x| to_f64(x)).collect(),
         normres: info.normres.iter().map(|&x| to_f64(x)).collect(),
@@ -162,11 +162,11 @@ fn run_vv<S: TestScalar>(
     let x0 = to_dvec::<S>(x0);
     let domain = to_dvec::<S>(&vec![Complex64::default(); n]);
     let kd = alg.get_krylovdim();
-    let mut ws_u = Workspace::with_capacity(&mut (), &x0, kd).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, kd).unwrap();
+    let mut ws_u = Workspace::with_capacity(&x0, kd, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, kd, &mut ()).unwrap();
     let mut op = Rect::<S>::new(a);
     let (s, l, r, info) =
-        svdsolve(&mut (), &mut op, &x0, 2, which, alg, &mut ws_u, &mut ws_v).unwrap();
+        svdsolve(&mut op, &x0, 2, which, alg, &mut ws_u, &mut ws_v, &mut ()).unwrap();
     Flat {
         values: s.iter().map(|&x| to_f64(x)).collect(),
         normres: info.normres.iter().map(|&x| to_f64(x)).collect(),
@@ -243,13 +243,12 @@ fn warm_call_with_distinct_types_allocates_only_the_returned_triplets() {
     let x0 = CoVec(to_dvec::<f64>(&random_vec(&mut g, 30, false)));
     let domain = to_dvec::<f64>(&vec![Complex64::default(); 20]);
     let alg = Gkl::new(8, 100, 1e-10);
-    let mut ws_u = Workspace::with_capacity(&mut (), &x0, 8).unwrap();
-    let mut ws_v = Workspace::with_capacity(&mut (), &domain, 8).unwrap();
+    let mut ws_u = Workspace::with_capacity(&x0, 8, &mut ()).unwrap();
+    let mut ws_v = Workspace::with_capacity(&domain, 8, &mut ()).unwrap();
     let mut op = Rect::<f64>::new(&a);
     for _ in 0..2 {
         let before = similar_calls();
         let (vals, _, _, info) = svdsolve(
-            &mut (),
             &mut op,
             &x0,
             2,
@@ -257,6 +256,7 @@ fn warm_call_with_distinct_types_allocates_only_the_returned_triplets() {
             &alg,
             &mut ws_u,
             &mut ws_v,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1);

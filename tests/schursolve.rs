@@ -88,9 +88,9 @@ fn run_schur<S: TestScalar>(
 ) -> Run {
     let x0 = to_dvec::<S>(x0);
     let mut op = DenseOp::<S>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, alg.get_krylovdim()).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, alg.get_krylovdim(), &mut ()).unwrap();
     let (t, q, vals, info) =
-        schursolve(&mut (), &mut op, &x0, howmany, which, alg, &mut ws).unwrap();
+        schursolve(&mut op, &x0, howmany, which, alg, &mut ws, &mut ()).unwrap();
     let n = q.len();
     assert_eq!((t.len(), vals.len(), info.normres.len()), (n * n, n, n));
     assert_eq!(info.numops, op.applications);
@@ -174,9 +174,9 @@ fn run_eig(
 ) -> Run {
     let x0 = to_dvec::<Complex64>(x0);
     let mut op = DenseOp::<Complex64>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, alg.get_krylovdim()).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, alg.get_krylovdim(), &mut ()).unwrap();
     let (vals, vecs, info) =
-        arnoldi_eigsolve(&mut (), &mut op, &x0, howmany, which, alg, &mut ws).unwrap();
+        arnoldi_eigsolve(&mut op, &x0, howmany, which, alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     let vecs: Vec<_> = vecs.iter().map(to_c64).collect();
     let res: Vec<_> = info.residual.iter().map(to_c64).collect();
@@ -199,9 +199,9 @@ fn run_real(
 ) -> Run {
     let x0 = to_dvec::<f64>(x0);
     let mut op = DenseOp::<f64>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, alg.get_krylovdim()).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, alg.get_krylovdim(), &mut ()).unwrap();
     let (vals, vecs, info) =
-        realeigsolve(&mut (), &mut op, &x0, howmany, which, alg, &mut ws).unwrap();
+        realeigsolve(&mut op, &x0, howmany, which, alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     let vals: Vec<Complex64> = vals.iter().map(|&v| Complex64::new(v, 0.0)).collect();
     let vecs: Vec<_> = vecs.iter().map(to_c64).collect();
@@ -337,15 +337,15 @@ fn single_precision_and_complex32() {
     let spec = dense_spectrum(&a);
     let x = to_dvec::<f32>(&x0);
     let mut op = DenseOp::<f32>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 16).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 16, &mut ()).unwrap();
     let (_, _, vals, info) = schursolve(
-        &mut (),
         &mut op,
         &x,
         3,
         Which::LargestMagnitude,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert!(info.converged >= 3);
@@ -361,9 +361,9 @@ fn single_precision_and_complex32() {
     let spec = dense_spectrum(&a);
     let x = to_dvec::<Complex32>(&x0);
     let mut op = DenseOp::<Complex32>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 16).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 16, &mut ()).unwrap();
     let (vals, vecs, info) =
-        arnoldi_eigsolve(&mut (), &mut op, &x, 2, Which::LargestImag, &alg, &mut ws).unwrap();
+        arnoldi_eigsolve(&mut op, &x, 2, Which::LargestImag, &alg, &mut ws, &mut ()).unwrap();
     assert!(info.converged >= 2);
     assert!(vals[0].im >= vals[1].im);
     let bound = eig_bound::<Complex32>(alg.get_tol(), n, op_norm(&a));
@@ -388,30 +388,30 @@ fn allocates_only_the_returned_vectors() {
     let x0 = to_dvec::<Complex64>(&random_vec(&mut g, n, true));
     let alg = Arnoldi::new(12, 100, 1e-10);
     let mut op = DenseOp::<Complex64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, 12).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 12, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (vals, _, info) = arnoldi_eigsolve(
-            &mut (),
             &mut op,
             &x0,
             3,
             Which::LargestMagnitude,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter > 1, "must exercise restarts");
         assert_eq!(similar_calls() - before, 2 * vals.len());
         let before = similar_calls();
         let (_, q, _, _) = schursolve(
-            &mut (),
             &mut op,
             &x0,
             3,
             Which::LargestMagnitude,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         assert_eq!(similar_calls() - before, 2 * q.len());
@@ -421,11 +421,11 @@ fn allocates_only_the_returned_vectors() {
     let (a, _) = permuted_triangular(&mut g, n);
     let x0 = to_dvec::<f64>(&random_vec(&mut g, n, false));
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0, 12).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 12, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (vals, vecs, info) =
-            realeigsolve(&mut (), &mut op, &x0, 3, Which::LargestReal, &alg, &mut ws).unwrap();
+            realeigsolve(&mut op, &x0, 3, Which::LargestReal, &alg, &mut ws, &mut ()).unwrap();
         assert!(info.numiter > 1, "must exercise restarts");
         assert_eq!(vecs.len(), vals.len());
         assert_eq!(similar_calls() - before, 2 * vals.len());
@@ -441,14 +441,14 @@ fn typed_errors() {
     let xr = to_dvec::<f64>(&x0);
     let alg = Arnoldi::new(10, 100, 1e-10);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &xr, 10).unwrap();
+    let mut ws = Workspace::with_capacity(&xr, 10, &mut ()).unwrap();
     for which in [Which::LargestImag, Which::SmallestImag] {
         assert!(matches!(
-            schursolve(&mut (), &mut op, &xr, 1, which, &alg, &mut ws),
+            schursolve(&mut op, &xr, 1, which, &alg, &mut ws, &mut ()),
             Err(Error::InvalidArgument(_))
         ));
         assert!(matches!(
-            realeigsolve(&mut (), &mut op, &xr, 1, which, &alg, &mut ws),
+            realeigsolve(&mut op, &xr, 1, which, &alg, &mut ws, &mut ()),
             Err(Error::InvalidArgument(_))
         ));
         // The Hermitian solvers have real spectra.
@@ -456,27 +456,27 @@ fn typed_errors() {
         let mut hop = DenseOp::<f64>::new(&h);
         assert!(matches!(
             eigsolve(
-                &mut (),
                 &mut hop,
                 &xr,
                 1,
                 which,
                 &Lanczos::new(10, 100, 1e-12),
-                &mut ws
+                &mut ws,
+                &mut ()
             ),
             Err(Error::InvalidArgument(_))
         ));
         let block = [to_dvec::<f64>(&x0)];
-        let mut wsb = Workspace::with_capacity(&mut (), &xr, 10).unwrap();
+        let mut wsb = Workspace::with_capacity(&xr, 10, &mut ()).unwrap();
         assert!(matches!(
             block_eigsolve(
-                &mut (),
                 &mut hop,
                 &block,
                 1,
                 which,
                 &BlockLanczos::new(10, 100, 1e-12, 1e-12),
-                &mut wsb
+                &mut wsb,
+                &mut ()
             ),
             Err(Error::InvalidArgument(_))
         ));
@@ -484,40 +484,40 @@ fn typed_errors() {
     // The largest-magnitude eigenvalues of `outliers` are 3, -2.5, 2 and the
     // pair 1.5 ± 1.2i: asking realeigsolve for four is a complex eigenvalue.
     let alg = Arnoldi::new(20, 100, 1e-10);
-    let mut ws = Workspace::with_capacity(&mut (), &xr, 20).unwrap();
+    let mut ws = Workspace::with_capacity(&xr, 20, &mut ()).unwrap();
     assert_eq!(
         realeigsolve(
-            &mut (),
             &mut op,
             &xr,
             4,
             Which::LargestMagnitude,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )
         .err(),
         Some(Error::ComplexEigenvalue { index: 3 })
     );
     let (vals, _, _) = realeigsolve(
-        &mut (),
         &mut op,
         &xr,
         3,
         Which::LargestMagnitude,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert!((vals[0] - 3.0).abs() < 0.5 && (vals[1] + 2.5).abs() < 0.5);
     assert_eq!(
         schursolve(
-            &mut (),
             &mut op,
             &xr,
             21,
             Which::LargestMagnitude,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )
         .err(),
         Some(Error::HowmanyTooLarge {
@@ -528,13 +528,13 @@ fn typed_errors() {
     let zero = to_dvec::<f64>(&vec![Complex64::new(0.0, 0.0); n]);
     assert_eq!(
         schursolve(
-            &mut (),
             &mut op,
             &zero,
             1,
             Which::LargestMagnitude,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )
         .err(),
         Some(Error::ZeroStartVector)
@@ -546,27 +546,27 @@ fn typed_errors() {
     };
     assert_eq!(
         schursolve(
-            &mut (),
             &mut nan_op,
             &xr,
             1,
             Which::LargestMagnitude,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )
         .err(),
         Some(Error::NonFiniteIterate)
     );
-    let mut small = Workspace::with_capacity(&mut (), &xr, 5).unwrap();
+    let mut small = Workspace::with_capacity(&xr, 5, &mut ()).unwrap();
     assert!(matches!(
         schursolve(
-            &mut (),
             &mut op,
             &xr,
             1,
             Which::LargestMagnitude,
             &alg,
-            &mut small
+            &mut small,
+            &mut ()
         ),
         Err(Error::InsufficientCapacity { .. })
     ));
@@ -631,17 +631,17 @@ fn arnoldi_vector_work_follows_the_expansion_formula() {
     let x0 = to_dvec::<Complex64>(&random_vec(&mut g, n, true));
     for orth in [Orth::Cgs2, Orth::Mgs2] {
         let mut op = DenseOp::<Complex64>::new(&a);
-        let mut ws = Workspace::with_capacity(&mut (), &x0, kd).unwrap();
+        let mut ws = Workspace::with_capacity(&x0, kd, &mut ()).unwrap();
         let alg = Arnoldi::new(kd, maxiter, 0.0).orth(orth);
         let before = vector_ops();
         let info = schursolve(
-            &mut (),
             &mut op,
             &x0,
             howmany,
             Which::LargestReal,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap()
         .3;

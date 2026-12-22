@@ -26,8 +26,8 @@ struct Out<S: TestScalar> {
 
 fn workspaces<S: TestScalar>(x: &DVec<S>, m: usize) -> (Ws<S>, Ws<S>) {
     (
-        Workspace::with_capacity(&mut (), x, m).unwrap(),
-        Workspace::with_capacity(&mut (), x, m).unwrap(),
+        Workspace::with_capacity(x, m, &mut ()).unwrap(),
+        Workspace::with_capacity(x, m, &mut ()).unwrap(),
     )
 }
 
@@ -103,7 +103,6 @@ fn run<S: TestScalar>(
     let x0 = starts::<S>(x0);
     let mut op = DenseOp::<S>::new(a);
     let (vals, vecs, info) = davidson_eigsolve(
-        &mut (),
         &mut op,
         precond,
         &x0,
@@ -112,6 +111,7 @@ fn run<S: TestScalar>(
         &alg,
         ws,
         ws_av,
+        &mut (),
     )
     .unwrap();
     assert_eq!(info.numops, op.applications);
@@ -312,15 +312,14 @@ fn restarts_keep_cached_images_accurate() {
     for orth in [Orth::Cgs2, Orth::Mgs2] {
         let alg = alg.orth(orth);
         let v = CountingBasis {
-            inner: VecBasis::with_capacity(&mut (), &x, 8).unwrap(),
+            inner: VecBasis::with_capacity(&x, 8, &mut ()).unwrap(),
             pushes: 0,
         };
-        let mut ws = Workspace::new(&mut (), v, &x).unwrap();
-        let mut ws_av = Workspace::with_capacity(&mut (), &x, 8).unwrap();
+        let mut ws = Workspace::new(v, &x, &mut ()).unwrap();
+        let mut ws_av = Workspace::with_capacity(&x, 8, &mut ()).unwrap();
         let mut op = DenseOp::<f64>::new(&a);
         let x0 = [DVec(x.0.clone())];
         let (vals, vecs, info) = davidson_eigsolve(
-            &mut (),
             &mut op,
             &mut identity::<f64>,
             &x0,
@@ -329,6 +328,7 @@ fn restarts_keep_cached_images_accurate() {
             &alg,
             &mut ws,
             &mut ws_av,
+            &mut (),
         )
         .unwrap();
         assert!(info.numiter >= 2, "{orth:?}: no restart");
@@ -688,10 +688,9 @@ fn solve<S: TestScalar>(
     caps: (usize, usize),
 ) -> Option<Error<Infallible>> {
     let x = DVec(vec![S::zero(); 4]);
-    let mut ws = Workspace::with_capacity(&mut (), &x, caps.0).unwrap();
-    let mut ws_av = Workspace::with_capacity(&mut (), &x, caps.1).unwrap();
+    let mut ws = Workspace::with_capacity(&x, caps.0, &mut ()).unwrap();
+    let mut ws_av = Workspace::with_capacity(&x, caps.1, &mut ()).unwrap();
     davidson_eigsolve(
-        &mut (),
         op,
         precond,
         x0,
@@ -700,6 +699,7 @@ fn solve<S: TestScalar>(
         &alg,
         &mut ws,
         &mut ws_av,
+        &mut (),
     )
     .err()
 }
@@ -882,15 +882,14 @@ fn oversized_projected_problem_is_rejected_before_any_work() {
     // krylovdim² overflows usize; 2³¹ squared fits but its f64 bytes do not.
     for m in [1usize << 32, 1usize << 31] {
         let x0 = [DVec(vec![1.0])];
-        let mut ws = Workspace::new(&mut (), LazyBasis(m), &x0[0]).unwrap();
-        let mut ws_av = Workspace::new(&mut (), LazyBasis(m), &x0[0]).unwrap();
+        let mut ws = Workspace::new(LazyBasis(m), &x0[0], &mut ()).unwrap();
+        let mut ws_av = Workspace::new(LazyBasis(m), &x0[0], &mut ()).unwrap();
         let mut op = |_: &mut (), x: &DVec<f64>, y: &mut DVec<f64>| {
             y.0.copy_from_slice(&x.0);
             Ok::<(), Infallible>(())
         };
         let alg = Davidson::new(m, 1, 1, 1, 0.0, 0.0);
         let e = davidson_eigsolve(
-            &mut (),
             &mut op,
             &mut identity::<f64>,
             &x0,
@@ -899,6 +898,7 @@ fn oversized_projected_problem_is_rejected_before_any_work() {
             &alg,
             &mut ws,
             &mut ws_av,
+            &mut (),
         )
         .err();
         assert!(matches!(e, Some(Error::InvalidArgument(_))), "m = {m}");

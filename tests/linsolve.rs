@@ -47,9 +47,8 @@ fn run<S: TestScalar, L: LinearSolver>(
 ) -> (Vec<Complex64>, Out) {
     let (bv, xv) = (to_dvec::<S>(b), to_dvec::<S>(x0));
     let mut op = DenseOp::<S>::new(a);
-    let mut ws = Workspace::with_capacity(&mut (), &bv, capacity).unwrap();
+    let mut ws = Workspace::with_capacity(&bv, capacity, &mut ()).unwrap();
     let (x, info): (_, LinsolveInfo<DVec<S>>) = linsolve(
-        &mut (),
         &mut op,
         &bv,
         &xv,
@@ -57,6 +56,7 @@ fn run<S: TestScalar, L: LinearSolver>(
         S::from_c64(a0),
         S::from_c64(a1),
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert_eq!(info.numops, op.applications);
@@ -313,10 +313,9 @@ fn warm_calls_allocate_only_solution_and_residual() {
     let b = to_dvec::<f64>(&random_vec(&mut g, n, false));
     let x0 = to_dvec::<f64>(&vec![Complex64::default(); n]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &b, 5).unwrap();
+    let mut ws = Workspace::with_capacity(&b, 5, &mut ()).unwrap();
     let before = similar_calls();
     let (_, info) = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -324,13 +323,13 @@ fn warm_calls_allocate_only_solution_and_residual() {
         0.0,
         1.0,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert!(info.numiter > 1);
     assert_eq!(similar_calls() - before, 2);
     let before = similar_calls();
     let (_, info) = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -338,6 +337,7 @@ fn warm_calls_allocate_only_solution_and_residual() {
         0.0,
         1.0,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     assert_eq!(info.converged, 1);
@@ -356,13 +356,12 @@ fn typed_errors() {
     let b = to_dvec::<Complex64>(&random_vec(&mut g, n, true));
     let x0 = to_dvec::<Complex64>(&vec![Complex64::default(); n]);
     let mut op = DenseOp::<Complex64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &b, 4).unwrap();
+    let mut ws = Workspace::with_capacity(&b, 4, &mut ()).unwrap();
     let (one, zero) = (Complex64::new(1.0, 0.0), Complex64::new(0.0, 0.0));
     let cg = Cg::new(100, 1e-12);
-    let e = linsolve(&mut (), &mut op, &b, &x0, &cg, zero, one, &mut ws).map(|_| ());
+    let e = linsolve(&mut op, &b, &x0, &cg, zero, one, &mut ws, &mut ()).map(|_| ());
     assert_eq!(e, Err(Error::NotPositiveDefinite));
     let e = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -370,11 +369,11 @@ fn typed_errors() {
         Complex64::new(0.0, 1.0),
         one,
         &mut ws,
+        &mut (),
     )
     .map(|_| ());
     assert!(matches!(e, Err(Error::InvalidArgument(_))));
     let e = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -382,11 +381,11 @@ fn typed_errors() {
         zero,
         one,
         &mut ws,
+        &mut (),
     )
     .map(|_| ());
     assert!(matches!(e, Err(Error::InvalidArgument(_))));
     let e = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -394,6 +393,7 @@ fn typed_errors() {
         zero,
         one,
         &mut ws,
+        &mut (),
     )
     .map(|_| ());
     assert_eq!(
@@ -404,7 +404,6 @@ fn typed_errors() {
         })
     );
     let e = linsolve(
-        &mut (),
         &mut op,
         &b,
         &x0,
@@ -412,13 +411,13 @@ fn typed_errors() {
         zero,
         one,
         &mut ws,
+        &mut (),
     )
     .map(|_| ());
     assert!(matches!(e, Err(Error::InvalidArgument(_))));
     let mut bad = to_dvec::<Complex64>(&random_vec(&mut g, n, true));
     bad.0[3] = Complex64::new(f64::NAN, 0.0);
     let e = linsolve(
-        &mut (),
         &mut op,
         &bad,
         &x0,
@@ -426,13 +425,13 @@ fn typed_errors() {
         zero,
         one,
         &mut ws,
+        &mut (),
     )
     .map(|_| ());
     assert_eq!(e, Err(Error::NonFiniteStartVector));
     // The zero map with a₀ = 0: the projected problem is exactly singular.
     let mut zero_op = DenseOp::<Complex64>::new(&DMatrix::zeros(n, n));
     let e = linsolve(
-        &mut (),
         &mut zero_op,
         &b,
         &x0,
@@ -440,6 +439,7 @@ fn typed_errors() {
         zero,
         one,
         &mut ws,
+        &mut (),
     );
     assert_eq!(e.map(|_| ()), Err(Error::SingularKrylovSpace));
 }
@@ -561,9 +561,8 @@ fn gmres_singular_krylov_space() {
     within((info.normres - 1.0).abs(), bound, "least-squares residual");
     within((x[0].re - 1.0).abs(), bound, "x[0]"); // x[n/2] lies in the null space
     let (bv, xv) = (to_dvec::<f64>(&b), to_dvec::<f64>(&x0));
-    let mut ws = Workspace::with_capacity(&mut (), &bv, 4).unwrap();
+    let mut ws = Workspace::with_capacity(&bv, 4, &mut ()).unwrap();
     let e = linsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &bv,
         &xv,
@@ -571,6 +570,7 @@ fn gmres_singular_krylov_space() {
         0.0,
         1.0,
         &mut ws,
+        &mut (),
     );
     assert_eq!(e.map(|_| ()), Err(Error::SingularKrylovSpace));
 }
@@ -618,10 +618,10 @@ fn gmres_vector_work_follows_the_expansion_formula() {
     for orth in [Orth::Cgs2, Orth::Mgs2] {
         for rr in [RestartResidual::Recomputed, RestartResidual::Recurrence] {
             let mut op = DenseOp::<f64>::new(&a);
-            let mut ws = Workspace::with_capacity(&mut (), &b, kd).unwrap();
+            let mut ws = Workspace::with_capacity(&b, kd, &mut ()).unwrap();
             let alg = Gmres::new(kd, cycles, 0.0).orth(orth).restart_residual(rr);
             let before = vector_ops();
-            let (_, info) = linsolve(&mut (), &mut op, &b, &x0, &alg, 0.0, 1.0, &mut ws).unwrap();
+            let (_, info) = linsolve(&mut op, &b, &x0, &alg, 0.0, 1.0, &mut ws, &mut ()).unwrap();
             let [inner, norm, axpby, copy] = ops_since(before);
             let c = info.numiter;
             assert_eq!(c, cycles, "tol = 0 never converges");

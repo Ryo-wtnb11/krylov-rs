@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- The execution context moves from the first to the last argument of every
+  solver and workspace constructor: `eigsolve`, `block_eigsolve`,
+  `davidson_eigsolve`, `svdsolve`, `linsolve` (and `LinearSolver::solve`),
+  `exponentiate`, `expintegrator`, `schursolve`, `arnoldi_eigsolve`,
+  `realeigsolve`, `Workspace::with_capacity`, `Workspace::new` and
+  `VecBasis::with_capacity`. With the context first, rustc checks it before
+  the vector type is inferred, so a concrete engine argument cannot coerce to
+  an unsized `Vector::Context` such as `dyn Engine` (E0271) and callers had
+  to erase it beforehand. Trait methods (`Vector`, `Basis`, `LinearMap`,
+  `AdjointMap`) keep `cx` after the receiver.
+
+Migration: move the context argument to the end, e.g.
+`eigsolve(&mut op, &x0, 1, which, &alg, &mut ws, &mut cx)` and
+`Workspace::with_capacity(&x0, k, &mut cx)`.
+
 ## 0.4.0 (2026-11-21)
 
 ### Changed

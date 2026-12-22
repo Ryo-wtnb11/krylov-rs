@@ -129,13 +129,13 @@ impl BlockLanczos {
 ///   block (KrylovKit keeps the pre-restart norm).
 #[allow(clippy::type_complexity)]
 pub fn block_eigsolve<V, B, A>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &[V],
     howmany: usize,
     which: Which,
     alg: &BlockLanczos,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Real<V>>, Vec<V>, ConvergenceInfo<V>), Error<V::Error>>
 where
     V: Vector,

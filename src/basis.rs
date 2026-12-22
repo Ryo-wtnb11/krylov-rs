@@ -21,7 +21,7 @@ impl<V: Vector> VecBasis<V> {
     /// Allocates `capacity + 1` vectors like `x` (one is scratch for
     /// [`rotate`](Basis::rotate)); inside a [`Workspace`](crate::Workspace)
     /// the total is `capacity + 3`. The basis starts empty.
-    pub fn with_capacity(cx: &mut V::Context, x: &V, capacity: usize) -> Result<Self, V::Error> {
+    pub fn with_capacity(x: &V, capacity: usize, cx: &mut V::Context) -> Result<Self, V::Error> {
         let vecs = (0..=capacity)
             .map(|_| x.similar(cx))
             .collect::<Result<Vec<_>, _>>()?;

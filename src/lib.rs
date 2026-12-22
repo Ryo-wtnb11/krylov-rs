@@ -66,8 +66,8 @@
 //! let x0 = V((0..n).map(|i| 1.0 + (i as f64).sin()).collect());
 //! let alg = Lanczos::new(20, 100, 1e-10);
 //! let mut cx = ();
-//! let mut ws = Workspace::with_capacity(&mut cx, &x0, alg.get_krylovdim())?;
-//! let (vals, _vecs, info) = eigsolve(&mut cx, &mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws)?;
+//! let mut ws = Workspace::with_capacity(&x0, alg.get_krylovdim(), &mut cx)?;
+//! let (vals, _vecs, info) = eigsolve(&mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws, &mut cx)?;
 //! let exact = 2.0 - 2.0 * (std::f64::consts::PI / (n as f64 + 1.0)).cos();
 //! assert!(info.converged >= 1);
 //! assert!((vals[0] - exact).abs() < 1e-9);

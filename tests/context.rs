@@ -204,8 +204,8 @@ fn davidson_returns_the_second_preconditioner_failure() {
     let (a, x) = hermitian_case();
     let mut cx = Arena::<f64>::new();
     let x0 = [cx.input(&x)];
-    let mut ws = Workspace::with_capacity(&mut cx, &x0[0], 6).unwrap();
-    let mut ws_av = Workspace::with_capacity(&mut cx, &x0[0], 6).unwrap();
+    let mut ws = Workspace::with_capacity(&x0[0], 6, &mut cx).unwrap();
+    let mut ws_av = Workspace::with_capacity(&x0[0], 6, &mut cx).unwrap();
     let mut calls = 0;
     let mut precond = |cx: &mut Arena<f64>, _: f64, r: &H<f64>, t: &mut H<f64>| {
         calls += 1;
@@ -216,7 +216,6 @@ fn davidson_returns_the_second_preconditioner_failure() {
     };
     let alg = Davidson::new(6, 2, 2, 3, 1e-14, 1e-12);
     let e = davidson_eigsolve(
-        &mut cx,
         &mut Mat::new(&a),
         &mut precond,
         &x0,
@@ -225,6 +224,7 @@ fn davidson_returns_the_second_preconditioner_failure() {
         &alg,
         &mut ws,
         &mut ws_av,
+        &mut cx,
     )
     .err();
     assert_eq!(e, Some(Error::Vector(Fail::Map)));
@@ -247,10 +247,10 @@ fn eigsolve_runs_on_the_context_and_matches_the_dense_spectrum() {
     let mat = Mat::new(&a);
     // The closure map reaches the payloads only through the borrowed `cx`.
     let mut op = |cx: &mut Arena<f64>, x: &H<f64>, y: &mut H<f64>| cx.apply(&mat, false, x, y);
-    let mut ws = Workspace::with_capacity(&mut cx, &x0, 14).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 14, &mut cx).unwrap();
     let alg = Lanczos::new(14, 1, 1e-10);
     let (vals, vecs, info) =
-        eigsolve(&mut cx, &mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws).unwrap();
+        eigsolve(&mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws, &mut cx).unwrap();
     let bound = eig_bound::<f64>(alg.get_tol(), 14, op_norm(&a));
     within((vals[0] - want).abs(), bound, "lowest eigenvalue");
     assert_eq!(cx.map_calls, info.numops);
@@ -269,8 +269,8 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
             let x0 = cx.input(&x);
             let mut op =
                 |cx: &mut Arena<f64>, x: &H<f64>, y: &mut H<f64>| cx.apply(&mat, false, x, y);
-            let mut ws = Workspace::with_capacity(cx, &x0, 5).map_err(Error::Vector)?;
-            let info = eigsolve(cx, &mut op, &x0, 2, Which::SmallestReal, &alg, &mut ws)?.2;
+            let mut ws = Workspace::with_capacity(&x0, 5, cx).map_err(Error::Vector)?;
+            let info = eigsolve(&mut op, &x0, 2, Which::SmallestReal, &alg, &mut ws, cx)?.2;
             Ok(info.numops)
         });
     }
@@ -280,9 +280,9 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
     let alg = BlockLanczos::new(6, 3, 1e-14, 1e-12);
     sweep::<f64>("block_eigsolve", |cx| {
         let x0 = [cx.input(&starts[0]), cx.input(&starts[1])];
-        let mut ws = Workspace::with_capacity(cx, &x0[0], 7).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&x0[0], 7, cx).map_err(Error::Vector)?;
         let mut op = Mat::new(&a);
-        let (_, _, info) = block_eigsolve(cx, &mut op, &x0, 2, Which::LargestReal, &alg, &mut ws)?;
+        let (_, _, info) = block_eigsolve(&mut op, &x0, 2, Which::LargestReal, &alg, &mut ws, cx)?;
         Ok(info.numops)
     });
 
@@ -291,12 +291,11 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
     let alg = Davidson::new(6, 2, 2, 3, 1e-14, 1e-12);
     sweep::<f64>("davidson_eigsolve", |cx| {
         let x0 = [cx.input(&starts[0]), cx.input(&starts[1])];
-        let mut ws = Workspace::with_capacity(cx, &x0[0], 6).map_err(Error::Vector)?;
-        let mut ws_av = Workspace::with_capacity(cx, &x0[0], 6).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&x0[0], 6, cx).map_err(Error::Vector)?;
+        let mut ws_av = Workspace::with_capacity(&x0[0], 6, cx).map_err(Error::Vector)?;
         let mut precond =
             |cx: &mut Arena<f64>, _: f64, r: &H<f64>, t: &mut H<f64>| t.copy_from(cx, r);
         let (_, _, info) = davidson_eigsolve(
-            cx,
             &mut Mat::new(&a),
             &mut precond,
             &x0,
@@ -305,6 +304,7 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
             &alg,
             &mut ws,
             &mut ws_av,
+            cx,
         )?;
         Ok(info.numops)
     });
@@ -312,9 +312,8 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
     let spd = with_spectrum(&mut g, &(1..=14).map(f64::from).collect::<Vec<_>>(), false);
     sweep::<f64>("linsolve cg", |cx| {
         let (b, x0) = (cx.input(&x), cx.input(&vec![Complex64::new(0.0, 0.0); 14]));
-        let mut ws = Workspace::with_capacity(cx, &b, 0).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&b, 0, cx).map_err(Error::Vector)?;
         let (_, info) = linsolve(
-            cx,
             &mut Mat::new(&spd),
             &b,
             &x0,
@@ -322,6 +321,7 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
             0.0,
             1.0,
             &mut ws,
+            cx,
         )?;
         Ok(info.numops)
     });
@@ -335,8 +335,8 @@ fn hermitian_solvers_forward_the_context_and_propagate_failures() {
     ] {
         sweep::<f64>(name, |cx| {
             let x0 = cx.input(&x);
-            let mut ws = Workspace::with_capacity(cx, &x0, 4).map_err(Error::Vector)?;
-            let (_, info) = exponentiate(cx, &mut Mat::new(&a), -0.5, &x0, &alg, &mut ws)?;
+            let mut ws = Workspace::with_capacity(&x0, 4, cx).map_err(Error::Vector)?;
+            let (_, info) = exponentiate(&mut Mat::new(&a), -0.5, &x0, &alg, &mut ws, cx)?;
             Ok(info.numops)
         });
     }
@@ -353,11 +353,10 @@ fn rectangular_svdsolve_shares_the_context_between_both_spaces() {
     sweep::<f64>("svdsolve", |cx| {
         let x0 = cx.input(&x);
         let xd = cx.input(&dom);
-        let mut ws_u = Workspace::with_capacity(cx, &x0, 5).map_err(Error::Vector)?;
-        let mut ws_v = Workspace::with_capacity(cx, &xd, 5).map_err(Error::Vector)?;
+        let mut ws_u = Workspace::with_capacity(&x0, 5, cx).map_err(Error::Vector)?;
+        let mut ws_v = Workspace::with_capacity(&xd, 5, cx).map_err(Error::Vector)?;
         let mut op = Mat::new(&a);
         let (_, _, _, info) = svdsolve(
-            cx,
             &mut op,
             &x0,
             2,
@@ -365,6 +364,7 @@ fn rectangular_svdsolve_shares_the_context_between_both_spaces() {
             &alg,
             &mut ws_u,
             &mut ws_v,
+            cx,
         )?;
         Ok(info.numops)
     });
@@ -378,29 +378,29 @@ fn general_solvers_forward_the_context_and_propagate_failures() {
     let alg = Arnoldi::new(6, 3, 1e-14);
     sweep::<f64>("schursolve", |cx| {
         let x0 = cx.input(&x);
-        let mut ws = Workspace::with_capacity(cx, &x0, 6).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&x0, 6, cx).map_err(Error::Vector)?;
         let (_, _, _, info) = schursolve(
-            cx,
             &mut Mat::new(&a),
             &x0,
             2,
             Which::LargestMagnitude,
             &alg,
             &mut ws,
+            cx,
         )?;
         Ok(info.numops)
     });
     sweep::<f64>("realeigsolve", |cx| {
         let x0 = cx.input(&x);
-        let mut ws = Workspace::with_capacity(cx, &x0, 6).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&x0, 6, cx).map_err(Error::Vector)?;
         let (_, _, info) = realeigsolve(
-            cx,
             &mut Mat::new(&a),
             &x0,
             1,
             Which::LargestReal,
             &alg,
             &mut ws,
+            cx,
         )?;
         Ok(info.numops)
     });
@@ -408,8 +408,8 @@ fn general_solvers_forward_the_context_and_propagate_failures() {
         let gm = Gmres::new(4, 3, 1e-14).restart_residual(rr);
         sweep::<f64>(&format!("linsolve gmres {rr:?}"), |cx| {
             let (b, x0) = (cx.input(&x), cx.input(&x));
-            let mut ws = Workspace::with_capacity(cx, &b, 4).map_err(Error::Vector)?;
-            let (_, info) = linsolve(cx, &mut Mat::new(&a), &b, &x0, &gm, 0.5, 1.0, &mut ws)?;
+            let mut ws = Workspace::with_capacity(&b, 4, cx).map_err(Error::Vector)?;
+            let (_, info) = linsolve(&mut Mat::new(&a), &b, &x0, &gm, 0.5, 1.0, &mut ws, cx)?;
             Ok(info.numops)
         });
     }
@@ -421,8 +421,8 @@ fn general_solvers_forward_the_context_and_propagate_failures() {
     let alg = Arnoldi::new(4, 3, 1e-12);
     sweep::<f64>("expintegrator arnoldi", |cx| {
         let u: Vec<H<f64>> = u.iter().map(|ui| cx.input(ui)).collect();
-        let mut ws = Workspace::with_capacity(cx, &u[0], 4).map_err(Error::Vector)?;
-        let (_, info) = expintegrator(cx, &mut Mat::new(&a), 0.5, &u, &alg, &mut ws)?;
+        let mut ws = Workspace::with_capacity(&u[0], 4, cx).map_err(Error::Vector)?;
+        let (_, info) = expintegrator(&mut Mat::new(&a), 0.5, &u, &alg, &mut ws, cx)?;
         Ok(info.numops)
     });
 
@@ -431,15 +431,15 @@ fn general_solvers_forward_the_context_and_propagate_failures() {
     let alg = Arnoldi::new(6, 3, 1e-14);
     sweep::<Complex64>("arnoldi_eigsolve", |cx| {
         let x0 = cx.input(&xc);
-        let mut ws = Workspace::with_capacity(cx, &x0, 6).map_err(Error::Vector)?;
+        let mut ws = Workspace::with_capacity(&x0, 6, cx).map_err(Error::Vector)?;
         let (_, _, info) = arnoldi_eigsolve(
-            cx,
             &mut Mat::new(&ac),
             &x0,
             2,
             Which::LargestImag,
             &alg,
             &mut ws,
+            cx,
         )?;
         Ok(info.numops)
     });
@@ -501,9 +501,9 @@ fn lowest(engine: &mut (dyn Engine + 'static), a: &DMatrix<Complex64>, x: &[Comp
         dense.apply_into(&mut (), &x.0, &mut y.0)
     };
     let x0 = EVec(to_dvec(x));
-    let mut ws = Workspace::with_capacity(engine, &x0, 14).unwrap();
+    let mut ws = Workspace::with_capacity(&x0, 14, engine).unwrap();
     let alg = Lanczos::new(14, 1, 1e-10);
-    eigsolve(engine, &mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws)
+    eigsolve(&mut op, &x0, 1, Which::SmallestReal, &alg, &mut ws, engine)
         .unwrap()
         .0[0]
 }
@@ -520,5 +520,40 @@ fn erased_static_engine_context_forwards_through_a_wrapper() {
         bound,
         "lowest eigenvalue",
     );
+    assert!(engine.0 > 0);
+}
+
+/// The context is the last argument, so `V` is inferred from the vector
+/// operands first and a concrete engine coerces to the erased context at the
+/// call, with no `&mut dyn Engine` binding beforehand.
+#[test]
+fn concrete_engine_coerces_to_the_erased_context_at_the_call() {
+    let (a, x) = hermitian_case();
+    let mut engine = Counting(0);
+    let mut dense = DenseOp::<f64>::new(&a);
+    let mut op = |cx: &mut (dyn Engine + 'static), x: &EVec, y: &mut EVec| {
+        cx.record();
+        dense.apply_into(&mut (), &x.0, &mut y.0)
+    };
+    let x0 = EVec(to_dvec(&x));
+    let mut ws = Workspace::with_capacity(&x0, 14, &mut engine).unwrap();
+    let alg = Lanczos::new(14, 1, 1e-10);
+    let (vals, _, info) = eigsolve(
+        &mut op,
+        &x0,
+        1,
+        Which::SmallestReal,
+        &alg,
+        &mut ws,
+        &mut engine,
+    )
+    .unwrap();
+    let bound = eig_bound::<f64>(1e-10, 14, op_norm(&a));
+    within(
+        (vals[0] - dense_eigenvalues(&a)[0]).abs(),
+        bound,
+        "lowest eigenvalue",
+    );
+    assert!(info.converged >= 1);
     assert!(engine.0 > 0);
 }

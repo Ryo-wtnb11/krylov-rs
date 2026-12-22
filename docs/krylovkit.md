@@ -20,7 +20,8 @@ values and iteration/application counts are recorded inline in the tests.
   vectors. Per-call scratch and results are documented on each entry point;
   caller-provided trait methods control their own allocations and placement.
 - **Explicit execution context:** every solver takes `cx: &mut V::Context`
-  first and passes that one borrow, sequentially, to every vector, basis and
+  as its last argument (after the KrylovKit arguments, so the vector type is
+  known when the context is checked) and passes that one borrow, sequentially, to every vector, basis and
   map operation (KrylovKit has no such argument; Julia arrays carry their
   device). A caller-held engine (device stream, thread pool, communicator)
   therefore stays visible and is never stored by krylov. Host vectors use

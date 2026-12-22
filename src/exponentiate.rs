@@ -41,12 +41,12 @@ pub struct ExpInfo<R> {
 /// (except at `t = 0`); a non-finite norm returns [`Error::NonFiniteIterate`].
 #[allow(clippy::type_complexity)]
 pub fn exponentiate<V, B, A, L>(
-    cx: &mut V::Context,
     op: &mut A,
     t: V::Scalar,
     x: &V,
     alg: &L,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(V, ExpInfo<Real<V>>), Error<V::Error>>
 where
     V: Vector,
@@ -54,7 +54,7 @@ where
     A: LinearMap<V>,
     L: KrylovProcess,
 {
-    expintegrator(cx, op, t, core::slice::from_ref(x), alg, ws)
+    expintegrator(op, t, core::slice::from_ref(x), alg, ws, cx)
 }
 
 /// Computes `y = φ₀(t·A)·u₀ + t·φ₁(t·A)·u₁ + t²·φ₂(t·A)·u₂ + …` with
@@ -98,12 +98,12 @@ where
 /// time steps and step-size trials.
 #[allow(clippy::type_complexity)]
 pub fn expintegrator<V, B, A, L>(
-    cx: &mut V::Context,
     op: &mut A,
     t: V::Scalar,
     u: &[V],
     alg: &L,
     ws: &mut Workspace<V, B>,
+    cx: &mut V::Context,
 ) -> Result<(V, ExpInfo<Real<V>>), Error<V::Error>>
 where
     V: Vector,
@@ -111,7 +111,7 @@ where
     A: LinearMap<V>,
     L: KrylovProcess,
 {
-    sealed::Sealed::expintegrator(alg, cx, op, t, u, ws)
+    sealed::Sealed::expintegrator(alg, op, t, u, ws, cx)
 }
 
 mod sealed {
@@ -121,11 +121,11 @@ mod sealed {
         #[allow(clippy::type_complexity)]
         fn expintegrator<V, B, A>(
             &self,
-            cx: &mut V::Context,
             op: &mut A,
             t: V::Scalar,
             u: &[V],
             ws: &mut Workspace<V, B>,
+            cx: &mut V::Context,
         ) -> Result<(V, ExpInfo<Real<V>>), Error<V::Error>>
         where
             V: Vector,
@@ -143,11 +143,11 @@ impl KrylovProcess for Arnoldi {}
 impl sealed::Sealed for Lanczos {
     fn expintegrator<V, B, A>(
         &self,
-        cx: &mut V::Context,
         op: &mut A,
         t: V::Scalar,
         u: &[V],
         ws: &mut Workspace<V, B>,
+        cx: &mut V::Context,
     ) -> Result<(V, ExpInfo<Real<V>>), Error<V::Error>>
     where
         V: Vector,
@@ -169,11 +169,11 @@ impl sealed::Sealed for Lanczos {
 impl sealed::Sealed for Arnoldi {
     fn expintegrator<V, B, A>(
         &self,
-        cx: &mut V::Context,
         op: &mut A,
         t: V::Scalar,
         u: &[V],
         ws: &mut Workspace<V, B>,
+        cx: &mut V::Context,
     ) -> Result<(V, ExpInfo<Real<V>>), Error<V::Error>>
     where
         V: Vector,

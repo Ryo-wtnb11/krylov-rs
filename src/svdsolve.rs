@@ -252,7 +252,6 @@ impl<S: Scalar> Fact<S> {
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
 pub fn svdsolve<V, W, BU, BV, A>(
-    cx: &mut V::Context,
     op: &mut A,
     x0: &W,
     howmany: usize,
@@ -260,6 +259,7 @@ pub fn svdsolve<V, W, BU, BV, A>(
     alg: &Gkl,
     ws_u: &mut Workspace<W, BU>,
     ws_v: &mut Workspace<V, BV>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Real<V>>, Vec<W>, Vec<V>, ConvergenceInfo<W>), Error<V::Error>>
 where
     V: Vector,

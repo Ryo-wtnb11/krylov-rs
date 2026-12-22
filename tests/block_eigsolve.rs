@@ -26,9 +26,9 @@ fn run<S: TestScalar>(
     let x0: Vec<DVec<S>> = x0.iter().map(|x| to_dvec(x)).collect();
     let mut op = DenseOp::<S>::new(a);
     let cap = alg.get_krylovdim() + x0.len() - 1;
-    let mut ws = Workspace::with_capacity(&mut (), &x0[0], cap).unwrap();
+    let mut ws = Workspace::with_capacity(&x0[0], cap, &mut ()).unwrap();
     let (vals, vecs, info) =
-        block_eigsolve(&mut (), &mut op, &x0, howmany, which, &alg, &mut ws).unwrap();
+        block_eigsolve(&mut op, &x0, howmany, which, &alg, &mut ws, &mut ()).unwrap();
     assert_eq!(info.numops, op.applications);
     assert_eq!(vals.len(), vecs.len());
     assert_eq!(vals.len(), info.residual.len());
@@ -155,15 +155,15 @@ fn block_size_one_agrees_with_lanczos() {
     );
     let xv = to_dvec::<f64>(&x);
     let alg = Lanczos::new(20, 100, 1e-10);
-    let mut ws = Workspace::with_capacity(&mut (), &xv, 20).unwrap();
+    let mut ws = Workspace::with_capacity(&xv, 20, &mut ()).unwrap();
     let (vals, _, _) = eigsolve(
-        &mut (),
         &mut DenseOp::new(&a),
         &xv,
         3,
         Which::SmallestReal,
         &alg,
         &mut ws,
+        &mut (),
     )
     .unwrap();
     // Both are within their bound of the same exact eigenvalue.
@@ -290,11 +290,11 @@ fn warm_call_allocates_two_blocks_and_the_results() {
         .collect();
     let alg = BlockLanczos::new(15, 100, 1e-10, 1e-12);
     let mut op = DenseOp::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x0[0], 17).unwrap();
+    let mut ws = Workspace::with_capacity(&x0[0], 17, &mut ()).unwrap();
     for _ in 0..2 {
         let before = similar_calls();
         let (vals, _, info) =
-            block_eigsolve(&mut (), &mut op, &x0, 2, Which::SmallestReal, &alg, &mut ws).unwrap();
+            block_eigsolve(&mut op, &x0, 2, Which::SmallestReal, &alg, &mut ws, &mut ()).unwrap();
         assert!(info.numiter > 1);
         assert_eq!(similar_calls() - before, 2 * 3 + 2 * vals.len());
     }
@@ -305,24 +305,24 @@ fn errors() {
     let a = DMatrix::<Complex64>::identity(4, 4);
     let x = DVec(vec![1.0f64, 2.0, 3.0, 4.0]);
     let mut op = DenseOp::<f64>::new(&a);
-    let mut ws = Workspace::with_capacity(&mut (), &x, 4).unwrap();
+    let mut ws = Workspace::with_capacity(&x, 4, &mut ()).unwrap();
     let alg = BlockLanczos::new(3, 100, 1e-12, 1e-12);
     let sr = Which::SmallestReal;
     let e = |r: Result<_, Error<_>>| r.map(|_| ()).unwrap_err();
     assert!(matches!(
-        e(block_eigsolve(&mut (), &mut op, &[], 1, sr, &alg, &mut ws)),
+        e(block_eigsolve(&mut op, &[], 1, sr, &alg, &mut ws, &mut ())),
         Error::InvalidArgument(_)
     ));
     let two = [DVec(vec![1.0; 4]), DVec(vec![0.0, 1.0, 0.0, 0.0])];
     assert_eq!(
         e(block_eigsolve(
-            &mut (),
             &mut op,
             &two,
             1,
             sr,
             &BlockLanczos::new(4, 100, 1e-12, 1e-12),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InsufficientCapacity {
             needed: 5,
@@ -331,47 +331,47 @@ fn errors() {
     );
     assert!(matches!(
         e(block_eigsolve(
-            &mut (),
             &mut op,
             &two,
             1,
             sr,
             &BlockLanczos::new(2, 100, 1e-12, 1e-12),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InvalidArgument(_)
     ));
     assert!(matches!(
-        e(block_eigsolve(&mut (), &mut op, &two, 4, sr, &alg, &mut ws)),
+        e(block_eigsolve(&mut op, &two, 4, sr, &alg, &mut ws, &mut ())),
         Error::HowmanyTooLarge { .. }
     ));
     let zeros = [DVec(vec![0.0; 4]), DVec(vec![1e-14; 4])];
     assert_eq!(
         e(block_eigsolve(
-            &mut (),
             &mut op,
             &zeros,
             1,
             sr,
             &alg,
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::ZeroStartVector
     );
     let nan = [x, DVec(vec![f64::NAN; 4])];
     assert_eq!(
-        e(block_eigsolve(&mut (), &mut op, &nan, 1, sr, &alg, &mut ws)),
+        e(block_eigsolve(&mut op, &nan, 1, sr, &alg, &mut ws, &mut ())),
         Error::NonFiniteStartVector
     );
     assert!(matches!(
         e(block_eigsolve(
-            &mut (),
             &mut op,
             &two,
             1,
             sr,
             &BlockLanczos::new(3, 100, 1e-12, -1.0),
-            &mut ws
+            &mut ws,
+            &mut ()
         )),
         Error::InvalidArgument(_)
     ));
@@ -473,15 +473,15 @@ fn tight_tolerance_restarts_stay_finite_in_single_precision() {
             .map(|_| to_dvec(&random_vec(&mut g, n, true)))
             .collect();
         let alg = BlockLanczos::new(kd, maxiter, tol, 1e-12);
-        let mut ws = Workspace::with_capacity(&mut (), &x0[0], kd + 2).unwrap();
+        let mut ws = Workspace::with_capacity(&x0[0], kd + 2, &mut ()).unwrap();
         let (vals, _, _) = block_eigsolve(
-            &mut (),
             &mut DenseOp::<Complex32>::new(&a),
             &x0,
             2,
             which,
             &alg,
             &mut ws,
+            &mut (),
         )
         .unwrap();
         let exact = dense_eigenvalues(&a);
@@ -571,9 +571,9 @@ fn residual_run<T: krylov::RealScalar>(
         Ok::<(), std::convert::Infallible>(())
     };
     let cap = alg.get_krylovdim() + p - 1;
-    let mut ws = Workspace::with_capacity(&mut (), &x0[0], cap).unwrap();
+    let mut ws = Workspace::with_capacity(&x0[0], cap, &mut ()).unwrap();
     let (vals, vecs, info) =
-        block_eigsolve(&mut (), &mut op, &x0, 1, Which::LargestReal, &alg, &mut ws)?;
+        block_eigsolve(&mut op, &x0, 1, Which::LargestReal, &alg, &mut ws, &mut ())?;
     let tol = T::from(alg.get_tol()).unwrap();
     let rel = T::from(ROUNDING_PASSES * n as f64).unwrap() * T::epsilon();
     let amax = a

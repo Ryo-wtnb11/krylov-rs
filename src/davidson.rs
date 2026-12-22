@@ -318,10 +318,10 @@ where
 /// let x0 = [V((0..n).map(|i| if i == 0 { 1.0 } else { 0.01 }).collect())];
 /// let alg = Davidson::new(20, 5, 1, 50, 1e-10, 1e-12);
 /// let mut cx = ();
-/// let mut ws = Workspace::with_capacity(&mut cx, &x0[0], alg.get_krylovdim())?;
-/// let mut ws_av = Workspace::with_capacity(&mut cx, &x0[0], alg.get_krylovdim())?;
+/// let mut ws = Workspace::with_capacity(&x0[0], alg.get_krylovdim(), &mut cx)?;
+/// let mut ws_av = Workspace::with_capacity(&x0[0], alg.get_krylovdim(), &mut cx)?;
 /// let (vals, _vecs, info) = davidson_eigsolve(
-///     &mut cx, &mut op, &mut jacobi, &x0, 1, Which::SmallestReal, &alg, &mut ws, &mut ws_av,
+///     &mut op, &mut jacobi, &x0, 1, Which::SmallestReal, &alg, &mut ws, &mut ws_av, &mut cx,
 /// )?;
 /// assert_eq!(info.converged, 1);
 /// assert!(info.normres[0] <= 1e-10);
@@ -330,7 +330,6 @@ where
 /// ```
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn davidson_eigsolve<V, B, BA, A, P>(
-    cx: &mut V::Context,
     op: &mut A,
     precond: &mut P,
     x0: &[V],
@@ -339,6 +338,7 @@ pub fn davidson_eigsolve<V, B, BA, A, P>(
     alg: &Davidson,
     ws: &mut Workspace<V, B>,
     ws_av: &mut Workspace<V, BA>,
+    cx: &mut V::Context,
 ) -> Result<(Vec<Real<V>>, Vec<V>, ConvergenceInfo<V>), Error<V::Error>>
 where
     V: Vector,
