@@ -956,7 +956,7 @@ mod tests {
         let mut svd = Work::<f64, f64>::new(129, Problem::Bidiag);
         let pointers = (tri.mem.as_ptr(), heig.mem.as_ptr(), svd.mem.as_ptr());
         let mut observed = Vec::new();
-        for n in [0, 1, 127, 128, 129, 128, 1, 127] {
+        for n in [0, 1, 15, 16, 17, 127, 128, 129, 128, 1, 127] {
             let mut d = vec![2.; n];
             let mut e = vec![0.; n];
             let mut z = vec![0.; n * n];

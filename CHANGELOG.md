@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The small dense problems depend on `colmat` 0.37.1 (previously 0.34.0),
+  as a caret requirement instead of an exact pin, so that a crate that also
+  uses colmat 0.37 resolves to one copy of it. The MSRV stays at Rust 1.96;
+  colmat needs 1.89. The tridiagonal and Hermitian eigensolvers now use
+  divide and conquer for n > 16 (previously n > 128), and the bidiagonal SVD
+  rounds differently, so Ritz and singular values can differ in the last
+  bits and projected eigenvectors in sign or phase. The private scratch for
+  those two eigensolvers is larger for 16 ≤ n < 128.
+
 ## 0.5.0 (2026-12-22)
 
 ### Breaking

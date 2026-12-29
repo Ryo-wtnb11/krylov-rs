@@ -30,7 +30,7 @@ See the [KrylovKit correspondence](docs/krylovkit.md) for details and reasons.
 krylov = "0.5"
 ```
 
-Small projected problems use sequential `colmat` 0.34.0, with default
+Small projected problems use sequential `colmat` 0.37, with default
 features disabled (`std`, `linalg` only). No external BLAS/LAPACK provider or
 system library installation is required. Scratch is allocated per solver call
 and reused across iterations; large-vector arithmetic remains caller-owned.

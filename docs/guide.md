@@ -111,7 +111,7 @@ Typed failures, including propagated vector errors, are defined by
 
 ## Dense backend
 
-Small projected problems use `colmat` 0.34.0 with `Par::Seq`, without a
+Small projected problems use `colmat` 0.37 with `Par::Seq`, without a
 BLAS/LAPACK provider. Its default features are disabled (`std`, `linalg` only).
 Private aligned scratch is pre-sized per solver invocation and reused through
 iterations, restarts and exponential step-size trials. Public `Workspace`
