@@ -57,9 +57,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "colmat"
-version = "0.34.0"
+version = "0.37.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "377a0236b482724d72c85121804a30499ac73a38ae3d6b7a5e0e54a0e90264fc"
+checksum = "d9ee99c851ebcc0628604fcdb54a2697ec07c6ad6ad2fb84405a6800da6af101"
 dependencies = [
  "bytemuck",
  "colmat-traits",
@@ -78,9 +78,9 @@ dependencies = [
 
 [[package]]
 name = "colmat-traits"
-version = "0.25.0"
+version = "0.26.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bbf08552b8f5b652984a82f5e67a4560528fdbe70db32f19fc3f6cb7b49414c"
+checksum = "450e64513cadd0eb45ac9036cb85acc462044186f9b7f3b5ebb4d7b683419452"
 dependencies = [
  "bytemuck",
  "dyn-stack",
@@ -598,9 +598,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f59ad637f7982e2197eb1550929b8cdaba0f7f5911af3c2a00ea242918419985"
+checksum = "a73473a32b28b30af2175f511c10b82c7d56e43e3662814aa826fa991c4f4140"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -618,9 +618,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-c32"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a948134ee5d958a52277201643452742b8d37f608bab1604252121f3d31a081"
+checksum = "061ae23485b46706b5689eae644e46730ca250bddc4d079fdeb3208702227c27"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -633,9 +633,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-c64"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01efdf71d74a61ebdf6199abbdb458d8e2f35c27463ef2d60eabf329ffd214ca"
+checksum = "c607ffb370aa4262361cd237b70bb9e2ddb060ca72e02931227448ae19ccb2c1"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -648,9 +648,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-common"
-version = "0.20.4"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51ea83be78d08fc2e0f79e8c9c59b34b2e441c212162929405dbcb53aca525ef"
+checksum = "a431e487ef2077ec0190f5e26d3934d43590c45e1e1be7fbfa6c7f65b4081927"
 dependencies = [
  "bytemuck",
  "dyn-stack",
@@ -668,9 +668,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-f16"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d804c3cd6c64a7104fca770bbc8a6b1d51d9bba4a4c52ff489b53f6b25c9d6"
+checksum = "37374cba3fa33acacf89d12463f65ff7ef7e8f5918cf8f59c6d047a113b9db01"
 dependencies = [
  "dyn-stack",
  "half",
@@ -685,9 +685,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-f32"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "905030a831256754168b3df6d9f29638fde37f6cce6ba60b47f0437841602217"
+checksum = "246960e01b4151dd710dcce3d335395707d2e4355774c14b8ea0e70b86fee0a2"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -700,9 +700,9 @@ dependencies = [
 
 [[package]]
 name = "t4a-gemm-f64"
-version = "0.20.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff81c96e4e16a37d797d07a7926274cd24ee12a9efaab9535c65b43a8a9cd97a"
+checksum = "9ba911ea1d0be2ed35ebbf8bb3f9760895853d04517ea8027858acc4320fb9a7"
 dependencies = [
  "dyn-stack",
  "num-complex",
@@ -715,12 +715,13 @@ dependencies = [
 
 [[package]]
 name = "t4a-private-gemm-x86"
-version = "0.1.28"
+version = "0.1.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90295f48b59ab213a5fa840a0342d7a16cfc71bb5905070414fd105fcc0fcba7"
+checksum = "300be738b4dfa4c6ea8dabe2701c37c11f73e3f53c0eebf6888ef11912e8164b"
 dependencies = [
  "defer",
  "interpol",
+ "libc",
  "num_cpus",
  "raw-cpuid",
 ]

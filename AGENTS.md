@@ -6,7 +6,7 @@
   backend adapters (symtn, tenferro, CUDA, MPI live with their owners),
   threading, caches or global state.
 - **Dependencies.** Runtime: `num-traits`, `num-complex` and
-  `colmat = { version = "=0.34.0", default-features = false, features = ["std", "linalg"] }`.
+  `colmat = { version = "0.37.1", default-features = false, features = ["std", "linalg"] }`.
   Small dense problems use sequential borrowed colmat views and a private
   per-invocation arena; no BLAS/LAPACK provider is linked. Crate code is kept
   where KrylovKit has its own Julia code (Givens, φ functions, Householder

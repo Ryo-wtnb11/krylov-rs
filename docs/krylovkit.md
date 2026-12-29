@@ -57,7 +57,7 @@ complex vectors, avoiding a later attempt to split real 2×2 Schur blocks.
 
 ## Dense kernels
 
-Small projected problems use sequential `colmat` 0.34.0 rather than
+Small projected problems use sequential `colmat` 0.37 rather than
 KrylovKit's LAPACK kernels, removing external provider linkage. Its
 QR/divide-and-conquer eigensolvers and SVD replace STEGR/SYEVR/HEEVR/BDSQR;
 Hessenberg Schur, block moves, right eigenvectors, balancing and pivoted LU
